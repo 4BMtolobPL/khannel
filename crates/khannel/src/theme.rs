@@ -53,9 +53,7 @@ fn theme_configs() -> Vec<Rc<ThemeConfig>> {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Theme {
-    // ── 배경 ──
-    /// 메인 영역
-    pub bg_main: Rgba,
+    // ── 배경 ── (메인 영역 배경은 gpui-kit Root가 `background` 토큰으로 칠한다)
     /// 텍스트 입력 상자
     pub bg_input: Rgba,
     /// 모달 패널
@@ -168,7 +166,6 @@ impl Theme {
         let text_system = pick(rgb(0x9d9d9d), rgb(0x7f848e));
 
         Theme {
-            bg_main: color(kit.background),
             bg_input: elevated,
             panel: elevated,
             border: color(kit.border),
@@ -234,7 +231,6 @@ mod tests {
 
     fn mapped(theme: &Theme) -> Vec<u32> {
         [
-            theme.bg_main,
             theme.border,
             theme.text_main,
             theme.text_subtle,
@@ -266,9 +262,9 @@ mod tests {
         assert_eq!(
             mapped(&theme),
             [
-                0xfafafacc, 0xd4d4d4ff, 0x282c34ff, 0x9d9d9dff, 0xe8e8e880, 0x4078f2ff, 0x5c86e8cc,
-                0x4078f280, 0x4078f2ff, 0xffffffff, 0xffffffff, 0xe45649ff, 0xe4564980, 0x50a14fff,
-                0xc18401ff, 0xe45649ff, 0x00000080, 0xffffffcc, 0xe8e8e880,
+                0xd4d4d4ff, 0x282c34ff, 0x9d9d9dff, 0xe8e8e880, 0x4078f2ff, 0x5c86e8cc, 0x4078f280,
+                0x4078f2ff, 0xffffffff, 0xffffffff, 0xe45649ff, 0xe4564980, 0x50a14fff, 0xc18401ff,
+                0xe45649ff, 0x00000080, 0xffffffcc, 0xe8e8e880,
             ]
         );
     }
@@ -280,9 +276,9 @@ mod tests {
         assert_eq!(
             mapped(&theme),
             [
-                0x282c34cc, 0x3e4451ff, 0xabb2bfff, 0x5c6370ff, 0x3b404880, 0x61afefff, 0x82aff9cc,
-                0x61afef80, 0x61afefff, 0xffffffff, 0xffffffff, 0xe06c75ff, 0xe06c7580, 0x98c379ff,
-                0xe5c07bff, 0xe06c75ff, 0x00000080, 0x21252bcc, 0x3b404880,
+                0x3e4451ff, 0xabb2bfff, 0x5c6370ff, 0x3b404880, 0x61afefff, 0x82aff9cc, 0x61afef80,
+                0x61afefff, 0xffffffff, 0xffffffff, 0xe06c75ff, 0xe06c7580, 0x98c379ff, 0xe5c07bff,
+                0xe06c75ff, 0x00000080, 0x21252bcc, 0x3b404880,
             ]
         );
     }

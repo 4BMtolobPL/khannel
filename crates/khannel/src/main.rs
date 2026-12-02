@@ -135,16 +135,6 @@ fn main() {
         })
         .detach();
 
-        // Esc → 컨텍스트 메뉴 닫기. 메뉴는 포커스 경로 밖 요소라 모달처럼 .on_action으로
-        // 받을 수 없어, 모달이 Dismiss를 소비하지 못한 경우 전역 버블 리스너로 닫는다.
-        cx.on_action::<Dismiss>(|_, cx| {
-            for window in cx.windows() {
-                if let Some(chat) = window.downcast::<ChatApp>() {
-                    chat.update(cx, |this, _, cx| this.close_menus(cx)).ok();
-                }
-            }
-        });
-
         let model = cx.new(|cx| IrcModel::start(api.clone(), rx, cx));
         cx.set_global(MainModel(model.clone()));
         #[cfg(target_os = "linux")]
@@ -158,25 +148,29 @@ fn main() {
 /// 키 바인딩 (앱 전체에서 1회 — 창을 다시 열 때마다 중복 등록되지 않게).
 /// 종료/편집 단축키는 OS 관례에 맞춰 macOS는 cmd, 그 외는 ctrl 조합만 바인딩한다.
 fn bind_keys(cx: &mut App) {
+    // 컨텍스트가 없는 바인딩은 gpui에서 가장 먼저 적용돼 gpui-kit 컴포넌트의 키를 가로채므로,
+    // 편집 키와 Esc는 앱 UI 범위로 제한한다.
+    const INPUT: Option<&str> = Some(ui::input::KEY_CONTEXT);
+
     #[cfg(target_os = "macos")]
     cx.bind_keys([
         KeyBinding::new("cmd-q", Quit, None),
         // TextInput 표준 편집 액션 (gpui examples/input.rs 참고)
-        KeyBinding::new("cmd-a", SelectAll, None),
-        KeyBinding::new("cmd-c", Copy, None),
-        KeyBinding::new("cmd-v", Paste, None),
-        KeyBinding::new("cmd-x", Cut, None),
+        KeyBinding::new("cmd-a", SelectAll, INPUT),
+        KeyBinding::new("cmd-c", Copy, INPUT),
+        KeyBinding::new("cmd-v", Paste, INPUT),
+        KeyBinding::new("cmd-x", Cut, INPUT),
         // macOS 관례: cmd-←/→ = 줄 처음/끝
-        KeyBinding::new("cmd-left", Home, None),
-        KeyBinding::new("cmd-right", End, None),
+        KeyBinding::new("cmd-left", Home, INPUT),
+        KeyBinding::new("cmd-right", End, INPUT),
         // macOS 관례: option(alt) = 단어 단위 이동/선택/삭제
-        KeyBinding::new("alt-left", WordLeft, None),
-        KeyBinding::new("alt-right", WordRight, None),
-        KeyBinding::new("alt-shift-left", SelectWordLeft, None),
-        KeyBinding::new("alt-shift-right", SelectWordRight, None),
-        KeyBinding::new("alt-backspace", DeleteWordLeft, None),
-        KeyBinding::new("alt-delete", DeleteWordRight, None),
-        KeyBinding::new("ctrl-cmd-space", crate::action::ShowCharacterPalette, None),
+        KeyBinding::new("alt-left", WordLeft, INPUT),
+        KeyBinding::new("alt-right", WordRight, INPUT),
+        KeyBinding::new("alt-shift-left", SelectWordLeft, INPUT),
+        KeyBinding::new("alt-shift-right", SelectWordRight, INPUT),
+        KeyBinding::new("alt-backspace", DeleteWordLeft, INPUT),
+        KeyBinding::new("alt-delete", DeleteWordRight, INPUT),
+        KeyBinding::new("ctrl-cmd-space", crate::action::ShowCharacterPalette, INPUT),
     ]);
     // Linux 등: 종료 단축키는 두지 않는다 — 창 닫기는 컴포지터/WM 단축키나 닫기 버튼으로
     // (사용자 결정). 트레이가 있으면 창만 닫히고 앱은 트레이에 남으며, 종료는 트레이 메뉴 "종료"로
@@ -184,32 +178,36 @@ fn bind_keys(cx: &mut App) {
     #[cfg(not(target_os = "macos"))]
     cx.bind_keys([
         // TextInput 표준 편집 액션 (gpui examples/input.rs 참고)
-        KeyBinding::new("ctrl-a", SelectAll, None),
-        KeyBinding::new("ctrl-c", Copy, None),
-        KeyBinding::new("ctrl-v", Paste, None),
-        KeyBinding::new("ctrl-x", Cut, None),
+        KeyBinding::new("ctrl-a", SelectAll, INPUT),
+        KeyBinding::new("ctrl-c", Copy, INPUT),
+        KeyBinding::new("ctrl-v", Paste, INPUT),
+        KeyBinding::new("ctrl-x", Cut, INPUT),
         // ctrl = 단어 단위 이동/선택/삭제
-        KeyBinding::new("ctrl-left", WordLeft, None),
-        KeyBinding::new("ctrl-right", WordRight, None),
-        KeyBinding::new("ctrl-shift-left", SelectWordLeft, None),
-        KeyBinding::new("ctrl-shift-right", SelectWordRight, None),
-        KeyBinding::new("ctrl-backspace", DeleteWordLeft, None),
-        KeyBinding::new("ctrl-delete", DeleteWordRight, None),
+        KeyBinding::new("ctrl-left", WordLeft, INPUT),
+        KeyBinding::new("ctrl-right", WordRight, INPUT),
+        KeyBinding::new("ctrl-shift-left", SelectWordLeft, INPUT),
+        KeyBinding::new("ctrl-shift-right", SelectWordRight, INPUT),
+        KeyBinding::new("ctrl-backspace", DeleteWordLeft, INPUT),
+        KeyBinding::new("ctrl-delete", DeleteWordRight, INPUT),
     ]);
 
     // OS 공통 편집 키
     cx.bind_keys([
-        KeyBinding::new("backspace", Backspace, None),
-        KeyBinding::new("delete", Delete, None),
-        KeyBinding::new("left", Left, None),
-        KeyBinding::new("right", Right, None),
-        KeyBinding::new("shift-left", SelectLeft, None),
-        KeyBinding::new("shift-right", SelectRight, None),
-        KeyBinding::new("home", Home, None),
-        KeyBinding::new("end", End, None),
+        KeyBinding::new("backspace", Backspace, INPUT),
+        KeyBinding::new("delete", Delete, INPUT),
+        KeyBinding::new("left", Left, INPUT),
+        KeyBinding::new("right", Right, INPUT),
+        KeyBinding::new("shift-left", SelectLeft, INPUT),
+        KeyBinding::new("shift-right", SelectRight, INPUT),
+        KeyBinding::new("home", Home, INPUT),
+        KeyBinding::new("end", End, INPUT),
     ]);
     // Esc → 모달/컨텍스트 메뉴 닫기 (khannel::Dismiss)
-    cx.bind_keys([KeyBinding::new("escape", Dismiss, None)]);
+    cx.bind_keys([KeyBinding::new(
+        "escape",
+        Dismiss,
+        Some(ui::chat_app::KEY_CONTEXT),
+    )]);
 }
 
 /// Linux: 시스템 트레이를 띄우고, 트레이 명령을 gpui 메인 스레드에서 처리한다.
@@ -260,7 +258,8 @@ fn setup_tray(rt: &tokio::runtime::Runtime, cx: &mut App) {
 /// 메인 창을 연다 (최초 실행 + macOS Dock 클릭 / Linux 트레이 재오픈 공통).
 fn open_main_window(model: Entity<IrcModel>, cx: &mut App) {
     let bounds = Bounds::centered(None, Size::new(px(760.), px(520.)), cx);
-    cx.open_window(
+    // gpui-kit Root로 감싸 연다 — 배경/글꼴/Linux CSD 테두리와 gpui-kit 오버레이를 Root가 맡는다.
+    gpui_kit::open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             // 시스템 타이틀바를 숨기고 앱이 상단 바를 직접 그린다 (ui::title_bar).
@@ -283,6 +282,7 @@ fn open_main_window(model: Entity<IrcModel>, cx: &mut App) {
             window_background: gpui_kit::WindowBackgroundAppearance::Transparent,
             ..Default::default()
         },
+        cx,
         move |window, cx| {
             theme::follow_system(window, cx);
             cx.new(|cx| ChatApp::show(model, window, cx))

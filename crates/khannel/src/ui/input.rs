@@ -42,6 +42,9 @@ impl EventEmitter<TextInputEvent> for TextInput {}
 
 // ==================================== 엔티티 ====================================
 
+/// 편집 키 바인딩 범위
+pub const KEY_CONTEXT: &str = "TextInput";
+
 pub struct TextInput {
     focus_handle: FocusHandle,
     content: SharedString,
@@ -935,7 +938,7 @@ impl Render for TextInput {
 
         div()
             .flex()
-            .key_context("TextInput")
+            .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
             .when(enabled, |d| d.cursor(CursorStyle::IBeam))
             .on_action(cx.listener(Self::backspace))

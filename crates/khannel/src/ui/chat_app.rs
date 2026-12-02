@@ -5,12 +5,15 @@
 //! `showServerModal`/`showChannelModal`/`showChangeNickModal`/컨텍스트 메뉴 state가
 //! 이 엔티티의 필드로 이관되었다.
 
+use gpui_kit::component::window_paddings;
 use gpui_kit::{
-    ClickEvent, Context, Decorations, Entity, FontWeight, IntoElement, MouseButton, MouseMoveEvent,
-    ParentElement, Pixels, Point, Render, Styled, Window, WindowControlArea, div, prelude::*, px,
+    ClickEvent, Context, Decorations, Entity, FontWeight, IntoElement, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ParentElement, Pixels, Point, Render, Styled, Window, WindowControlArea, div,
+    prelude::*, px,
 };
 use khannel_core::client::types::ServerId;
 
+use crate::action::Dismiss;
 use crate::assets::{ICON_CHECK, ICON_MENU, ICON_SETTINGS, ICON_X};
 use crate::model::{IrcModel, MessageType, UiServerStatus};
 use crate::overlay::change_nick_modal::ChangeNickModal;
@@ -25,7 +28,6 @@ use crate::theme::Theme;
 use crate::ui::input_bar::InputBar;
 use crate::ui::message_view::MessageView;
 use crate::ui::sidebar::{Sidebar, SidebarEvent};
-use crate::ui::window_frame::window_frame;
 
 // ── 창 컨트롤 줄 기하 (zeron shell.rs / theme.rs 수치) ──
 /// 창 맨 위의 컨트롤 줄 높이 — 신호등/사이드바 토글/닫기 버튼이 놓이는 높이이자 사이드바·메인
@@ -78,6 +80,9 @@ struct UserMenuState {
 
 // ==================================== ChatApp ====================================
 
+/// Esc(`Dismiss`) 바인딩 범위. gpui-kit이 Root에 띄우는 오버레이는 이 밖이라 자체 Esc 처리를 쓴다.
+pub const KEY_CONTEXT: &str = "ChatApp";
+
 pub struct ChatApp {
     model: Entity<IrcModel>,
     sidebar: Entity<Sidebar>,
@@ -110,7 +115,7 @@ pub struct ChatApp {
 
 impl ChatApp {
     /// `model`은 앱 수준에서 만들어 넘긴다 — 창을 닫았다 다시 열어도 IRC 상태가 이어진다.
-    /// (키 바인딩/전역 Dismiss 리스너는 main.rs에서 앱 전체 1회 등록)
+    /// (키 바인딩은 main.rs에서 앱 전체 1회 등록)
     pub fn show(model: Entity<IrcModel>, window: &Window, cx: &mut Context<Self>) -> Self {
         // 자식 뷰/모달
         let sidebar = cx.new(|cx| Sidebar::new(model.clone(), cx));
@@ -555,7 +560,9 @@ impl ChatApp {
             .window_control_area(WindowControlArea::Drag)
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, _, _, _| this.title_drag_pending = true),
+                cx.listener(|this, event: &MouseDownEvent, window, _| {
+                    this.title_drag_pending = !on_resize_edge(event.position, window);
+                }),
             )
             .on_mouse_up(
                 MouseButton::Left,
@@ -841,6 +848,17 @@ fn window_control_button(
         .child(glyph)
 }
 
+/// 창 안쪽 리사이즈 띠(gpui-kit `WindowBorder`, 테두리에서 안쪽 4px) 위인지. 여기서 누르면
+/// 리사이즈가 시작되므로 창 이동을 함께 시작하지 않는다. 타일링된 변과 macOS에는 띠가 없다.
+fn on_resize_edge(pos: Point<Pixels>, window: &Window) -> bool {
+    const BAND: Pixels = px(4.);
+    let pad = window_paddings(window);
+    let width = window.viewport_size().width;
+    (pad.top > px(0.) && pos.y <= pad.top + BAND)
+        || (pad.left > px(0.) && pos.x <= pad.left + BAND)
+        || (pad.right > px(0.) && pos.x >= width - pad.right - BAND)
+}
+
 /// 14px 체크박스 상자: 켜져 있으면 강조색 배경 + 흰 체크, 꺼져 있으면 테두리만.
 fn checkbox(checked: bool, theme: Theme) -> gpui_kit::Div {
     div()
@@ -899,12 +917,13 @@ impl Render for ChatApp {
         let corner_controls = self.render_corner_controls(window, cx);
         let close_control = self.render_close_control(window, cx);
 
-        let content = div()
+        div()
             .relative()
             .size_full()
             .flex()
-            .bg(theme.bg_main)
-            .text_color(theme.text_main)
+            // Esc → 컨텍스트 메뉴 닫기. 모달이 Dismiss를 소비하지 못한 경우 여기까지 버블링된다.
+            .key_context(KEY_CONTEXT)
+            .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.close_menus(cx)))
             // ── 좌측 사이드바 (토글): 창 전체 높이의 톤 + 오른쪽 hairline (zeron sidebar tone).
             //    위쪽 여백(창 이동 영역, 컨트롤 자리) 아래로 서버/채널 목록 ──
             .when(self.sidebar_open, |d| {
@@ -956,9 +975,6 @@ impl Render for ChatApp {
             // ── 컨텍스트 메뉴 ──
             .children(server_menu.map(|state| self.render_server_menu(state, cx)))
             .children(channel_menu.map(|state| self.render_channel_menu(state, cx)))
-            .children(user_menu.map(|state| self.render_user_menu(state, cx)));
-
-        // Linux CSD: 그림자/테두리/가장자리 리사이즈 (macOS는 그대로 통과)
-        window_frame(content, window, cx)
+            .children(user_menu.map(|state| self.render_user_menu(state, cx)))
     }
 }
