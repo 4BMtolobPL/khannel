@@ -24,7 +24,7 @@ jobs:
       - name: tag = Cargo version
         id: check
         run: |
-          # [workspace.package]의 version (cargo pkgid는 git 의존성을 받아야 해서 쓰지 않는다)
+          # [workspace.package]의 version (Rust 설치 없이 Cargo.toml에서 바로 읽는다)
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::태그 $GITHUB_REF_NAME 가 Cargo 버전 $version 과 다르다"

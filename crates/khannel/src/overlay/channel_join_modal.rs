@@ -2,7 +2,7 @@
 //!
 //! Svelte `ChannelJoinModal.svelte`의 포팅.
 
-use gpui::{
+use gpui_kit::{
     App, ClickEvent, Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
 };
@@ -107,7 +107,7 @@ impl Render for ChannelJoinModal {
                 div()
                     .mb(px(16.))
                     .text_lg()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                     .child("채널 추가"),
             )
             .child(

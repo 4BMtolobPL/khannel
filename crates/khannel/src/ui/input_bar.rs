@@ -3,7 +3,7 @@
 //! Svelte `+page.svelte`의 `<section>` 입력 영역 포팅. Phase 2의 키 네이밍 기반
 //! 간이 composer를 IME 지원 TextInput 엔티티로 교체했다 (docs/MIGRATION.md Phase 3).
 
-use gpui::{
+use gpui_kit::{
     App, ClickEvent, Context, Entity, Focusable, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
 };
@@ -56,7 +56,7 @@ impl InputBar {
     }
 
     /// composer 입력창 포커스 핸들 (ChatApp의 자동 포커스용)
-    pub fn input_focus_handle(&self, cx: &App) -> gpui::FocusHandle {
+    pub fn input_focus_handle(&self, cx: &App) -> gpui_kit::FocusHandle {
         self.input.read(cx).focus_handle(cx)
     }
 
@@ -90,7 +90,7 @@ impl InputBar {
         id: &'static str,
         icon: impl IntoElement,
         theme: Theme,
-    ) -> gpui::Stateful<gpui::Div> {
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
         // Svelte: text-sm px-2 py-1 rounded hover:bg-neutral-200/700
         // SVG 아이콘이 정중앙에 오도록 flex 가운데 정렬
         div()
@@ -125,7 +125,7 @@ impl Render for InputBar {
                     .child(
                         self.render_button(
                             "lock",
-                            gpui::svg()
+                            gpui_kit::svg()
                                 .path(if is_locked { ICON_LOCK } else { ICON_LOCK_OPEN })
                                 .size(px(16.))
                                 .text_color(if is_locked {

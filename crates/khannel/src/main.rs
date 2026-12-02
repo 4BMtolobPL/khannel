@@ -16,11 +16,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{
+use gpui_kit::{
     App, Bounds, Entity, Global, KeyBinding, Menu, MenuItem, Size, TitlebarOptions, WindowBounds,
-    WindowDecorations, WindowOptions, point, prelude::*, px,
+    WindowDecorations, WindowOptions, application, point, prelude::*, px,
 };
-use gpui_platform::application;
 use khannel_core::client::persistence::KhannelStateSnapshot;
 use khannel_core::fs;
 use khannel_core::logging;
@@ -220,7 +219,7 @@ fn bind_keys(cx: &mut App) {
 #[cfg(target_os = "linux")]
 fn setup_tray(rt: &tokio::runtime::Runtime, cx: &mut App) {
     use futures::StreamExt;
-    use gpui::QuitMode;
+    use gpui_kit::QuitMode;
     use tray::TrayCommand;
 
     cx.set_quit_mode(QuitMode::LastWindowClosed);
@@ -278,7 +277,7 @@ fn open_main_window(model: Entity<IrcModel>, cx: &mut App) {
             // 반투명 팔레트(One Light/Dark alpha)가 비치려면 네이티브 배경을
             // 투명으로 둬야 한다 (macOS 필수 — 불투명 뒷배경으로 가림).
             // Linux CSD의 그림자 영역도 투명 배경이 필요하다.
-            window_background: gpui::WindowBackgroundAppearance::Transparent,
+            window_background: gpui_kit::WindowBackgroundAppearance::Transparent,
             ..Default::default()
         },
         move |window, cx| cx.new(|cx| ChatApp::show(model, window, cx)),

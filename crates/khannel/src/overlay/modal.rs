@@ -1,10 +1,9 @@
 //! 모달 공통 프레임.
 //!
 //! Svelte 모달들의 `fixed inset-0 z-50 flex items-center justify-center bg-black/30`
-//! 오버레이를 GPUI `deferred`로 구현한다. (gpui-component는 crates.io gpui를 쓰므로
-//! git dep(zed)과 소스가 달라 타입이 통일되지 않음 → docs/MIGRATION.md의 "자체 오버레이" 선택)
+//! 오버레이를 GPUI `deferred`로 구현한다.
 
-use gpui::{
+use gpui_kit::{
     App, ClickEvent, Div, IntoElement, ParentElement, SharedString, Styled, Window, deferred, div,
     prelude::*, px,
 };
@@ -49,10 +48,10 @@ pub fn modal_overlay(
 
 /// 모달 패널. Svelte: `w-full max-w-{size} rounded-xl bg-white p-6 shadow-lg`
 pub fn modal_panel(
-    max_width: gpui::Pixels,
-    padding: gpui::Pixels,
+    max_width: gpui_kit::Pixels,
+    padding: gpui_kit::Pixels,
     theme: Theme,
-) -> gpui::Stateful<Div> {
+) -> gpui_kit::Stateful<Div> {
     div()
         .id("modal-panel")
         .w_full()
@@ -77,7 +76,7 @@ pub fn modal_header(
         .child(
             div()
                 .text_lg()
-                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                 .child(title.into()),
         )
         .child(
@@ -87,7 +86,7 @@ pub fn modal_header(
                 .cursor_pointer()
                 .on_click(on_close)
                 .child(
-                    gpui::svg()
+                    gpui_kit::svg()
                         .path(ICON_X)
                         .size(px(14.))
                         .text_color(theme.text_subtle)
@@ -100,7 +99,7 @@ pub fn modal_header(
 pub fn field_label(label: &str, theme: Theme) -> Div {
     div()
         .text_sm()
-        .font_weight(gpui::FontWeight::MEDIUM)
+        .font_weight(gpui_kit::FontWeight::MEDIUM)
         .mb(px(4.))
         .text_color(theme.text_main)
         .child(label.to_string())

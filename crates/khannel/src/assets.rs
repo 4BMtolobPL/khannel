@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use gpui::{AssetSource, Result, SharedString};
+use gpui_kit::{AssetSource, Result, SharedString};
 
 /// 물음표 원 (유저 목록 권한 기호 도움말 버튼)
 pub const ICON_CIRCLE_HELP: &str = "icons/circle-help.svg";

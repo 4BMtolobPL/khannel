@@ -7,14 +7,14 @@
 
 | 레이어       | 기술                                                        |
 | ------------ | ----------------------------------------------------------- |
-| UI           | GPUI (zed-industries/zed, git dependency)                   |
+| UI           | GPUI + gpui-kit (crates.io)                                 |
 | IRC 코어     | Rust, Tokio (async runtime), irc crate                      |
 | 대상 OS      | Linux (X11, Wayland), macOS                                 |
 | 코드 품질    | rustfmt, clippy                                             |
 
 ## 개발 환경
 
-- [Rust](https://www.rust-lang.org/tools/install) stable 1.98 이상 (GPUI 요구사항)
+- [Rust](https://www.rust-lang.org/tools/install) stable 1.98 이상
 - Linux 시스템 라이브러리:
 
   ```bash

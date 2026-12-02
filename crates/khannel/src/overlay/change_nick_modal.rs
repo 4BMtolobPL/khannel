@@ -5,7 +5,7 @@
 //! - 성공: `nickSuccess` 감지 시 모달 닫기 + 캐시 삭제
 //! - 닫힐 때: nickErrors 삭제 + 입력 초기화
 
-use gpui::{
+use gpui_kit::{
     App, ClickEvent, Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
 };
@@ -136,7 +136,7 @@ impl Render for ChangeNickModal {
                 div()
                     .mb(px(16.))
                     .text_lg()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                     .child("닉네임 변경"),
             )
             .child(

@@ -3,7 +3,7 @@
 //! Svelte `ServerModal.svelte`의 포팅. 검증은 제출 시 수행하고, 에러는
 //! 필드 아래 빨간 텍스트로 표시한다.
 
-use gpui::{
+use gpui_kit::{
     App, ClickEvent, Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
 };
@@ -223,7 +223,7 @@ impl Render for ServerModal {
                                             .mt(px(4.))
                                             .py(px(8.))
                                             .border_1()
-                                            .border_color(gpui::transparent_black())
+                                            .border_color(gpui_kit::transparent_black())
                                             .flex()
                                             .items_center()
                                             .gap_x(px(8.))
@@ -241,7 +241,7 @@ impl Render for ServerModal {
                                                     .when(self.tls, |d| {
                                                         d.bg(theme.accent)
                                                             .child(
-                                                                gpui::svg()
+                                                                gpui_kit::svg()
                                                                     .path(ICON_CHECK)
                                                                     .size(px(11.))
                                                                     .text_color(theme.text_inverse),

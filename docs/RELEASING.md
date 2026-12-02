@@ -81,13 +81,14 @@ Linux와 macOS 어느 쪽에서 실행해도 됩니다.
 
 공증하면 사용자가 "그래도 열기"를 하지 않아도 되므로 README 설치 안내와 Cask caveat도 함께 정리합니다.
 
-## gpui(zed) 업데이트
+## gpui-kit 업데이트
 
-gpui는 crates.io가 아닌 zed 저장소의 git 의존성이고 API가 자주 바뀝니다. 기능 작업과 섞지 말고 **별도 브랜치/PR**로 올립니다.
+GPUI는 crates.io의 gpui-kit을 통해 쓰며(gpui-kit이 맞는 버전의 gpui-pre 크레이트를 고정) API가 자주 바뀝니다. 기능 작업과 섞지 말고 **별도 브랜치/PR**로 올립니다.
 
-1. `cargo update -p gpui` — 같은 git 소스의 zed 크레이트(`gpui_platform` 등)가 함께 갱신됩니다.
+1. [gpui-kit](https://github.com/longbridge/gpui-kit) 변경 내역을 확인하고 갱신합니다. 패치 버전은 `cargo update -p gpui-kit`,
+   그 이상은 `crates/khannel/Cargo.toml`의 버전을 올립니다.
 2. 빌드가 깨지면 고칩니다. `fmt --check`, `clippy -D warnings`, `test`를 통과시킵니다.
-3. **Rust 최소 버전 확인**: 새 zed의 `rust-toolchain.toml` `channel`이 올라갔다면
+3. **Rust 최소 버전 확인**: 새 gpui-kit이 더 높은 Rust 버전을 요구한다면(1.98로 빌드 확인)
    - `dist/rpm/khannel.spec`의 `BuildRequires: rust/cargo >= …`와 DEVELOPMENT.md의 Rust 요구사항을 올리고
    - 지원하는 가장 오래된 Fedora에 그 버전이 있는지 확인합니다: `dnf repoquery --releasever=44 rust`.
      없으면 그 Fedora를 지원 대상(COPR chroot, README)에서 빼거나 업데이트를 미룹니다.

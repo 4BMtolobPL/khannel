@@ -11,7 +11,7 @@
 
 use std::ops::Range;
 
-use gpui::{
+use gpui_kit::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, Element, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
     GlobalElementId, InspectorElementId, InteractiveElement, KeyDownEvent, LayoutId, MouseButton,
@@ -651,8 +651,8 @@ impl EntityInputHandler for TextInput {
         let range = self.range_from_utf16(&range_utf16);
         let left = bounds.left() - self.scroll_x;
         Some(Bounds::from_corners(
-            gpui::point(left + last_layout.x_for_index(range.start), bounds.top()),
-            gpui::point(left + last_layout.x_for_index(range.end), bounds.bottom()),
+            gpui_kit::point(left + last_layout.x_for_index(range.start), bounds.top()),
+            gpui_kit::point(left + last_layout.x_for_index(range.end), bounds.bottom()),
         ))
     }
 
@@ -764,7 +764,7 @@ impl Element for TextInputElement {
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         let mut style = Style::default();
-        style.size.width = gpui::relative(1.).into();
+        style.size.width = gpui_kit::relative(1.).into();
         style.size.height = window.line_height().into();
         (window.request_layout(style, [], cx), ())
     }
@@ -849,18 +849,24 @@ impl Element for TextInputElement {
                 None,
                 Some(fill(
                     Bounds::new(
-                        gpui::point(left + cursor_pos, bounds.top()),
-                        gpui::size(CURSOR_WIDTH, bounds.bottom() - bounds.top()),
+                        gpui_kit::point(left + cursor_pos, bounds.top()),
+                        gpui_kit::size(CURSOR_WIDTH, bounds.bottom() - bounds.top()),
                     ),
-                    gpui::blue(),
+                    gpui_kit::blue(),
                 )),
             )
         } else {
             (
                 Some(fill(
                     Bounds::from_corners(
-                        gpui::point(left + line.x_for_index(selected_range.start), bounds.top()),
-                        gpui::point(left + line.x_for_index(selected_range.end), bounds.bottom()),
+                        gpui_kit::point(
+                            left + line.x_for_index(selected_range.start),
+                            bounds.top(),
+                        ),
+                        gpui_kit::point(
+                            left + line.x_for_index(selected_range.end),
+                            bounds.bottom(),
+                        ),
                     ),
                     rgba(0x3311ff30),
                 )),
@@ -901,9 +907,9 @@ impl Element for TextInputElement {
                 window.paint_quad(selection)
             }
             line.paint(
-                gpui::point(bounds.left() - scroll_x, bounds.top()),
+                gpui_kit::point(bounds.left() - scroll_x, bounds.top()),
                 window.line_height(),
-                gpui::TextAlign::Left,
+                gpui_kit::TextAlign::Left,
                 None,
                 window,
                 cx,

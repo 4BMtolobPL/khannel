@@ -6,7 +6,7 @@
 //! - 플로팅(타일링 아님) 변에는 그림자 영역을 두고, 그 영역을 잡아 끌면 리사이즈한다.
 //! - macOS는 항상 `Decorations::Server`라 그대로 통과한다(네이티브 창 테두리 사용).
 
-use gpui::{
+use gpui_kit::{
     App, Bounds, CursorStyle, Decorations, Hitbox, HitboxBehavior, Hsla, IntoElement, MouseButton,
     Pixels, Point, ResizeEdge, Size, Styled, Tiling, Window, canvas, div, point, prelude::*, px,
     size,
@@ -20,7 +20,7 @@ const SHADOW: Pixels = px(10.);
 const BORDER: Pixels = px(1.);
 
 /// `content`를 창 프레임으로 감싼다.
-pub fn window_frame(content: impl IntoElement, window: &mut Window, cx: &App) -> gpui::Div {
+pub fn window_frame(content: impl IntoElement, window: &mut Window, cx: &App) -> gpui_kit::Div {
     let decorations = window.window_decorations();
     let tiling = match decorations {
         Decorations::Server => {
@@ -97,7 +97,7 @@ pub fn window_frame(content: impl IntoElement, window: &mut Window, cx: &App) ->
                 .when(!tiling.right, |d| d.border_r(BORDER))
                 .when(!tiling.is_tiled(), |d| {
                     d.shadow(vec![
-                        gpui::BoxShadow::new(
+                        gpui_kit::BoxShadow::new(
                             px(0.),
                             px(0.),
                             Hsla {

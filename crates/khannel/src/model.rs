@@ -8,7 +8,7 @@ mod users;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use gpui::Context;
+use gpui_kit::Context;
 use khannel_core::client::event::{
     ChangeNickFailedPayload, ChannelLockChangedEvent, ServerDetail, ServerStatusPayload,
     SystemMessagePayload, UIEventPayload, UiEvent,

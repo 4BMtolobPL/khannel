@@ -1,5 +1,5 @@
-# Rust 의존성은 Source1(vendor tarball)에 묶어 오프라인으로 빌드한다 — gpui가 crates.io에 없는 zed git 의존성이라
-# Fedora 크레이트 패키지로는 만들 수 없다. SRPM은 dist/rpm/make-srpm.sh로 만든다.
+# Rust 의존성은 Source1(vendor tarball)에 묶어 오프라인으로 빌드한다 — gpui-kit 등 Fedora 크레이트 패키지에
+# 기대지 않고 Cargo.lock의 버전을 그대로 쓴다. SRPM은 dist/rpm/make-srpm.sh로 만든다.
 
 Name:           khannel
 Version:        1.0.1
@@ -16,7 +16,7 @@ Source1:        %{name}-%{version}-vendor.tar.xz
 # vendor tarball은 Linux x86_64/aarch64 대상으로만 걸러져 있다
 ExclusiveArch:  x86_64 aarch64
 
-# zed(gpui)의 rust-toolchain이 1.98.1
+# 프로젝트의 Rust 최소 버전 (docs/DEVELOPMENT.md)
 BuildRequires:  rust >= 1.98
 BuildRequires:  cargo >= 1.98
 BuildRequires:  gcc

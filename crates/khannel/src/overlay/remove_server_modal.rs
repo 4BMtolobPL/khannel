@@ -3,7 +3,7 @@
 //! 삭제는 되돌릴 수 없으므로(저장된 서버 설정·채널 목록·잠금까지 지워진다) 서버 컨텍스트 메뉴의
 //! "Delete Server"는 이 확인을 거친다. Enter = 삭제, Esc = 취소.
 
-use gpui::{
+use gpui_kit::{
     ClickEvent, Context, Entity, EventEmitter, FocusHandle, FontWeight, IntoElement, KeyDownEvent,
     ParentElement, Render, StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
 };
