@@ -3,6 +3,8 @@
 //! Svelte 모달들의 `fixed inset-0 z-50 flex items-center justify-center bg-black/30`
 //! 오버레이를 GPUI `deferred`로 구현한다.
 
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::{Icon, Sizable};
 use gpui_kit::{
     App, ClickEvent, Div, IntoElement, ParentElement, SharedString, Styled, Window, deferred, div,
     prelude::*, px,
@@ -80,19 +82,37 @@ pub fn modal_header(
                 .child(title.into()),
         )
         .child(
-            div()
-                .id("modal-close")
-                .group("modal-close")
+            Button::new("modal-close")
+                .ghost()
+                .xsmall()
+                .tab_stop(false)
                 .cursor_pointer()
-                .on_click(on_close)
-                .child(
-                    gpui_kit::svg()
-                        .path(ICON_X)
-                        .size(px(14.))
-                        .text_color(theme.text_subtle)
-                        .group_hover("modal-close", |s| s.text_color(theme.text_main)),
-                ),
+                .icon(Icon::empty().path(ICON_X).text_color(theme.text_subtle))
+                .on_click(on_close),
         )
+}
+
+/// 모달 아래쪽 버튼 줄 (오른쪽 정렬)
+pub fn modal_actions(cancel: Button, confirm: Button) -> Div {
+    div()
+        .flex()
+        .justify_end()
+        .gap_x(px(8.))
+        .pt(px(12.))
+        .child(cancel)
+        .child(confirm)
+}
+
+/// 모달 버튼. 종류(`primary`/`danger`/`ghost`)와 `on_click`은 호출하는 쪽에서 정한다.
+///
+/// Tab으로 포커스되지 않게 한다 — 모달 입력창(TextInput)이 Tab 순서에 없어 되돌아올 수 없고,
+/// 삭제 확인 모달은 패널에서 Enter를 받아 "취소"에 포커스가 있어도 삭제해 버린다.
+pub fn modal_button(id: &'static str, label: &'static str) -> Button {
+    Button::new(id)
+        .label(label)
+        .tab_stop(false)
+        .cursor_pointer()
+        .px(px(12.))
 }
 
 /// 폼 입력 라벨 (Svelte: `block text-sm font-medium mb-1`)

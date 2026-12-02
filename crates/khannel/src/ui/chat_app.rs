@@ -5,7 +5,8 @@
 //! `showServerModal`/`showChannelModal`/`showChangeNickModal`/컨텍스트 메뉴 state가
 //! 이 엔티티의 필드로 이관되었다.
 
-use gpui_kit::component::window_paddings;
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::{Sizable, window_paddings};
 use gpui_kit::{
     ClickEvent, Context, Decorations, Entity, FontWeight, IntoElement, MouseButton, MouseDownEvent,
     MouseMoveEvent, ParentElement, Pixels, Point, Render, Styled, Window, WindowControlArea, div,
@@ -14,7 +15,7 @@ use gpui_kit::{
 use khannel_core::client::types::ServerId;
 
 use crate::action::Dismiss;
-use crate::assets::{ICON_CHECK, ICON_MENU, ICON_SETTINGS, ICON_X};
+use crate::assets::{ICON_MENU, ICON_SETTINGS, ICON_X};
 use crate::model::{IrcModel, MessageType, UiServerStatus};
 use crate::overlay::change_nick_modal::ChangeNickModal;
 use crate::overlay::channel_join_modal::ChannelJoinModal;
@@ -712,22 +713,21 @@ impl ChatApp {
             .map(|kind| {
                 let checked = model.is_message_type_visible(kind);
                 let model = self.model.clone();
-                div()
-                    .id(kind.label())
-                    .flex()
-                    .items_center()
-                    .gap_x(px(8.))
+                Checkbox::new(kind.label())
+                    .label(kind.label())
+                    .checked(checked)
+                    .small()
+                    .tab_stop(false)
+                    .cursor_pointer()
                     .px(px(6.))
                     .py(px(4.))
                     .rounded(px(5.))
-                    .cursor_pointer()
+                    .text_size(px(12.))
                     .hover(|h| h.bg(theme.row_hover()))
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         model.update(cx, |m, cx| m.toggle_message_type(kind, cx));
                     })
-                    .child(checkbox(checked, theme))
-                    .child(kind.label())
             })
             .collect();
 
@@ -857,27 +857,6 @@ fn on_resize_edge(pos: Point<Pixels>, window: &Window) -> bool {
     (pad.top > px(0.) && pos.y <= pad.top + BAND)
         || (pad.left > px(0.) && pos.x <= pad.left + BAND)
         || (pad.right > px(0.) && pos.x >= width - pad.right - BAND)
-}
-
-/// 14px 체크박스 상자: 켜져 있으면 강조색 배경 + 흰 체크, 꺼져 있으면 테두리만.
-fn checkbox(checked: bool, theme: Theme) -> gpui_kit::Div {
-    div()
-        .flex_none()
-        .size(px(14.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(3.))
-        .border_1()
-        .when(checked, |d| {
-            d.border_color(theme.accent).bg(theme.accent).child(
-                gpui_kit::svg()
-                    .path(ICON_CHECK)
-                    .size(px(10.))
-                    .text_color(gpui_kit::white()),
-            )
-        })
-        .when(!checked, |d| d.border_color(theme.border))
 }
 
 /// 사이드바 토글 아이콘(☰).

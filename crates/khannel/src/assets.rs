@@ -5,6 +5,7 @@
 
 use std::borrow::Cow;
 
+use gpui_kit::assets::Assets as KitAssets;
 use gpui_kit::{AssetSource, Result, SharedString};
 
 /// 물음표 원 (유저 목록 권한 기호 도움말 버튼)
@@ -58,19 +59,44 @@ const ASSETS: &[(&str, &[u8])] = &[
 
 pub struct Assets;
 
+/// 앱 아이콘을 먼저 찾고, 없으면 gpui-kit 컴포넌트가 쓰는 아이콘에서 찾는다.
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        Ok(ASSETS
-            .iter()
-            .find(|(asset_path, _)| *asset_path == path)
-            .map(|(_, bytes)| Cow::Borrowed(*bytes)))
+        match ASSETS.iter().find(|(asset_path, _)| *asset_path == path) {
+            Some((_, bytes)) => Ok(Some(Cow::Borrowed(*bytes))),
+            None => KitAssets.load(path),
+        }
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        Ok(ASSETS
-            .iter()
-            .filter(|(asset_path, _)| asset_path.starts_with(path))
-            .map(|(asset_path, _)| SharedString::from(*asset_path))
-            .collect())
+        let mut paths = KitAssets.list(path)?;
+        paths.extend(
+            ASSETS
+                .iter()
+                .filter(|(asset_path, _)| asset_path.starts_with(path))
+                .map(|(asset_path, _)| SharedString::from(*asset_path)),
+        );
+        paths.sort();
+        paths.dedup();
+        Ok(paths)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_icons_take_precedence_over_kit_icons() {
+        let check = Assets.load(ICON_CHECK).unwrap().unwrap();
+        assert_eq!(&*check, include_bytes!("../assets/icons/check.svg"));
+    }
+
+    #[test]
+    fn kit_icons_are_available() {
+        let path = "icons/window-close.svg";
+        assert!(ASSETS.iter().all(|(app_path, _)| *app_path != path));
+        assert!(Assets.load(path).unwrap().is_some());
+        assert!(Assets.list("icons/").unwrap().iter().any(|p| p == path));
     }
 }

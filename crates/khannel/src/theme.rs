@@ -68,11 +68,7 @@ pub struct Theme {
     pub text_subtle: Rgba,
     /// 시스템 메시지/라벨 (양쪽 모드 동일)
     pub text_system: Rgba,
-    // ── 인터랙션 ──
-    pub hover: Rgba,
     // ── 액센트 ──
-    pub accent: Rgba,
-    pub accent_hover: Rgba,
     /// 닉네임 강조 텍스트
     pub accent_text: Rgba,
     /// 컨텍스트 메뉴 accent hover 배경
@@ -82,8 +78,6 @@ pub struct Theme {
     // ── 배지/에러 ──
     pub badge_bg: Rgba,
     pub badge_text: Rgba,
-    /// 액센트/위험 배경 위의 텍스트 (흰색)
-    pub text_inverse: Rgba,
     /// 에러 텍스트 (양쪽 모드 동일)
     pub error_text: Rgba,
     /// 컨텍스트 메뉴 danger hover 배경
@@ -173,15 +167,11 @@ impl Theme {
             text_main: color(kit.foreground),
             text_subtle: color(kit.muted_foreground),
             text_system,
-            hover: color(kit.accent),
-            accent: color(kit.primary),
-            accent_hover: color(kit.primary_hover),
             accent_text: color(kit.primary),
             accent_hover_bg: half(kit.primary),
             focus_ring: color(kit.ring),
             badge_bg: color(kit.danger),
             badge_text: color(kit.danger_foreground),
-            text_inverse: color(kit.primary_foreground),
             error_text: color(kit.danger),
             danger_hover_bg: half(kit.danger),
             danger_text: color(kit.danger),
@@ -234,13 +224,9 @@ mod tests {
             theme.border,
             theme.text_main,
             theme.text_subtle,
-            theme.hover,
-            theme.accent,
-            theme.accent_hover,
             theme.accent_hover_bg,
             theme.focus_ring,
             theme.badge_text,
-            theme.text_inverse,
             theme.error_text,
             theme.danger_hover_bg,
             theme.status_connected,
@@ -262,9 +248,8 @@ mod tests {
         assert_eq!(
             mapped(&theme),
             [
-                0xd4d4d4ff, 0x282c34ff, 0x9d9d9dff, 0xe8e8e880, 0x4078f2ff, 0x5c86e8cc, 0x4078f280,
-                0x4078f2ff, 0xffffffff, 0xffffffff, 0xe45649ff, 0xe4564980, 0x50a14fff, 0xc18401ff,
-                0xe45649ff, 0x00000080, 0xffffffcc, 0xe8e8e880,
+                0xd4d4d4ff, 0x282c34ff, 0x9d9d9dff, 0x4078f280, 0x4078f2ff, 0xffffffff, 0xe45649ff,
+                0xe4564980, 0x50a14fff, 0xc18401ff, 0xe45649ff, 0x00000080, 0xffffffcc, 0xe8e8e880,
             ]
         );
     }
@@ -276,9 +261,8 @@ mod tests {
         assert_eq!(
             mapped(&theme),
             [
-                0x3e4451ff, 0xabb2bfff, 0x5c6370ff, 0x3b404880, 0x61afefff, 0x82aff9cc, 0x61afef80,
-                0x61afefff, 0xffffffff, 0xffffffff, 0xe06c75ff, 0xe06c7580, 0x98c379ff, 0xe5c07bff,
-                0xe06c75ff, 0x00000080, 0x21252bcc, 0x3b404880,
+                0x3e4451ff, 0xabb2bfff, 0x5c6370ff, 0x61afef80, 0x61afefff, 0xffffffff, 0xe06c75ff,
+                0xe06c7580, 0x98c379ff, 0xe5c07bff, 0xe06c75ff, 0x00000080, 0x21252bcc, 0x3b404880,
             ]
         );
     }

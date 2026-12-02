@@ -5,15 +5,18 @@
 //! - 성공: `nickSuccess` 감지 시 모달 닫기 + 캐시 삭제
 //! - 닫힐 때: nickErrors 삭제 + 입력 초기화
 
+use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::{
     App, ClickEvent, Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
+    Styled, Window, div, prelude::*, px,
 };
 use khannel_core::client::types::ServerId;
 
 use crate::action::Dismiss;
 use crate::model::IrcModel;
-use crate::overlay::modal::{DismissEvent, error_text, modal_overlay, modal_panel};
+use crate::overlay::modal::{
+    DismissEvent, error_text, modal_actions, modal_button, modal_overlay, modal_panel,
+};
 use crate::theme::Theme;
 use crate::ui::input::{TextInput, TextInputEvent};
 
@@ -160,43 +163,14 @@ impl Render for ChangeNickModal {
                             .child(self.nick.clone()),
                     )
                     .children(error.map(|text| error_text(&text, theme)))
-                    .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap_x(px(8.))
-                            .pt(px(16.))
-                            .child(
-                                div()
-                                    .id("cancel")
-                                    .cursor_pointer()
-                                    .rounded(px(6.))
-                                    .px(px(12.))
-                                    .py(px(6.))
-                                    .text_sm()
-                                    .hover(|h| h.bg(theme.menu_hover))
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.cancel(window, cx)
-                                    }))
-                                    .child("취소"),
-                            )
-                            .child(
-                                div()
-                                    .id("submit")
-                                    .cursor_pointer()
-                                    .rounded(px(6.))
-                                    .px(px(12.))
-                                    .py(px(6.))
-                                    .text_sm()
-                                    .bg(theme.accent)
-                                    .text_color(theme.text_inverse)
-                                    .hover(|h| h.bg(theme.accent_hover))
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.submit(window, cx)
-                                    }))
-                                    .child("변경"),
-                            ),
-                    ),
+                    .child(modal_actions(
+                        modal_button("cancel", "취소").ghost().on_click(
+                            cx.listener(|this, _: &ClickEvent, window, cx| this.cancel(window, cx)),
+                        ),
+                        modal_button("submit", "변경").primary().on_click(
+                            cx.listener(|this, _: &ClickEvent, window, cx| this.submit(window, cx)),
+                        ),
+                    )),
             );
 
         modal_overlay(

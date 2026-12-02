@@ -3,16 +3,18 @@
 //! Svelte `ServerModal.svelte`의 포팅. 검증은 제출 시 수행하고, 에러는
 //! 필드 아래 빨간 텍스트로 표시한다.
 
+use gpui_kit::component::button::ButtonVariants;
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::{
     App, ClickEvent, Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
+    Styled, Window, div, prelude::*, px,
 };
 
 use crate::action::Dismiss;
-use crate::assets::ICON_CHECK;
 use crate::model::IrcModel;
 use crate::overlay::modal::{
-    DismissEvent, error_text, field_label, modal_header, modal_overlay, modal_panel,
+    DismissEvent, error_text, field_label, modal_actions, modal_button, modal_header,
+    modal_overlay, modal_panel,
 };
 use crate::theme::Theme;
 use crate::ui::input::{TextInput, TextInputEvent};
@@ -218,41 +220,20 @@ impl Render for ServerModal {
                                     // 포트 라벨과 같은 높이의 보이지 않는 자리
                                     .child(field_label("TLS", theme).opacity(0.))
                                     .child(
-                                        div()
-                                            .id("tls")
-                                            .mt(px(4.))
-                                            .py(px(8.))
-                                            .border_1()
-                                            .border_color(gpui_kit::transparent_black())
-                                            .flex()
-                                            .items_center()
-                                            .gap_x(px(8.))
-                                            .text_sm()
+                                        Checkbox::new("tls")
+                                            .label("TLS")
+                                            .checked(self.tls)
+                                            .tab_stop(false)
                                             .cursor_pointer()
-                                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                                this.set_tls(!this.tls, cx);
-                                            }))
-                                            .child(
-                                                div()
-                                                    .size(px(16.))
-                                                    .rounded(px(3.))
-                                                    .border_1()
-                                                    .border_color(theme.border)
-                                                    .when(self.tls, |d| {
-                                                        d.bg(theme.accent)
-                                                            .child(
-                                                                gpui_kit::svg()
-                                                                    .path(ICON_CHECK)
-                                                                    .size(px(11.))
-                                                                    .text_color(theme.text_inverse),
-                                                            )
-                                                            .flex()
-                                                            .items_center()
-                                                            .justify_center()
-                                                    })
-                                                    .overflow_hidden(),
-                                            )
-                                            .child("TLS"),
+                                            .mt(px(4.))
+                                            // 입력 상자 높이(글 한 줄 + 여백 16 + 테두리 2)에 맞춘다
+                                            .h(px(41.))
+                                            .items_center()
+                                            .on_click(cx.listener(
+                                                |this, checked: &bool, _, cx| {
+                                                    this.set_tls(*checked, cx);
+                                                },
+                                            )),
                                     ),
                             ),
                     )
@@ -282,46 +263,14 @@ impl Render for ServerModal {
                             .as_deref()
                             .map(|text| error_text(text, theme)),
                     )
-                    // Actions
-                    .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap_x(px(8.))
-                            .pt(px(16.))
-                            .child(
-                                // 취소
-                                div()
-                                    .id("cancel")
-                                    .cursor_pointer()
-                                    .rounded(px(6.))
-                                    .px(px(16.))
-                                    .py(px(8.))
-                                    .text_sm()
-                                    .hover(|h| h.bg(theme.menu_hover))
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.cancel(window, cx)
-                                    }))
-                                    .child("취소"),
-                            )
-                            .child(
-                                // 연결
-                                div()
-                                    .id("submit")
-                                    .cursor_pointer()
-                                    .rounded(px(6.))
-                                    .px(px(16.))
-                                    .py(px(8.))
-                                    .text_sm()
-                                    .bg(theme.accent)
-                                    .text_color(theme.text_inverse)
-                                    .hover(|h| h.bg(theme.accent_hover))
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.submit(window, cx)
-                                    }))
-                                    .child("연결"),
-                            ),
-                    ),
+                    .child(modal_actions(
+                        modal_button("cancel", "취소").ghost().on_click(
+                            cx.listener(|this, _: &ClickEvent, window, cx| this.cancel(window, cx)),
+                        ),
+                        modal_button("submit", "연결").primary().on_click(
+                            cx.listener(|this, _: &ClickEvent, window, cx| this.submit(window, cx)),
+                        ),
+                    )),
             );
 
         modal_overlay(
