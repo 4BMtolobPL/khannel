@@ -8,11 +8,48 @@
 //! (hover/선택/hover 배경/스크림)는 **80**(50%). border·텍스트·작은 요소
 //! (badge·상태 점·focus ring)는 투명도 없이 불투명.
 //!
-//! Svelte 앱은 Tailwind `dark:` 변형(prefers-color-scheme)으로 다크 모드를 지원하므로,
-//! GPUI에서는 [`Theme::current`]가 `cx.window_appearance()`로 동일한 기준으로 선택한다.
-//! (docs/MIGRATION.md Phase 3 표: "Tailwind class → GPUI 스타일 (dark mode: ActiveTheme 환경 or 자체 toggle)")
+//! 색의 출처는 gpui-kit 테마 파일 `assets/themes/khannel.json`이다. gpui-kit 컴포넌트는 이 테마를 바로 쓰고,
+//! 앱 UI는 [`Theme::current`]로 같은 색을 읽는다. gpui-kit에 대응하는 토큰이 없는 색만 여기서 정한다.
+//! 라이트/다크는 시스템 설정을 따른다([`follow_system`]).
 
-use gpui_kit::{App, Rgba, WindowAppearance, rgb, rgba};
+use std::rc::Rc;
+
+use gpui_kit::component::{ActiveTheme, Theme as KitTheme, ThemeConfig, ThemeSet};
+use gpui_kit::{App, Hsla, Rgba, Window, rgb, rgba};
+
+const THEME_SET: &str = include_str!("../assets/themes/khannel.json");
+
+/// khannel 테마를 gpui-kit에 등록한다. `gpui_kit::init` 다음, 창을 열기 전에 1회 부른다.
+/// 색은 창을 열 때 [`follow_system`]이 적용한다.
+pub fn init(cx: &mut App) {
+    let theme = KitTheme::global_mut(cx);
+    for config in theme_configs() {
+        if config.mode.is_dark() {
+            theme.dark_theme = config;
+        } else {
+            theme.light_theme = config;
+        }
+    }
+}
+
+/// 테마를 시스템 라이트/다크에 맞추고, 이 창이 열려 있는 동안 바뀌면 따라간다.
+pub fn follow_system(window: &mut Window, cx: &mut App) {
+    KitTheme::sync_system_appearance(Some(window), cx);
+    window
+        .observe_window_appearance(|window, cx| {
+            KitTheme::sync_system_appearance(Some(window), cx);
+        })
+        .detach();
+}
+
+fn theme_configs() -> Vec<Rc<ThemeConfig>> {
+    serde_json::from_str::<ThemeSet>(THEME_SET)
+        .expect("khannel.json theme parse failed")
+        .themes
+        .into_iter()
+        .map(Rc::new)
+        .collect()
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Theme {
@@ -111,106 +148,53 @@ impl Theme {
         }
     }
 
-    /// `prefers-color-scheme`에 해당하는 윈도우 외관으로 라이트/다크를 결정한다.
+    /// 현재 적용된 gpui-kit 테마의 팔레트
     pub fn current(cx: &App) -> Theme {
-        match cx.window_appearance() {
-            WindowAppearance::Dark | WindowAppearance::VibrantDark => Self::dark(),
-            _ => Self::light(),
-        }
+        Self::from_kit(cx.theme())
     }
 
-    // ── One Light ──
-    pub fn light() -> Theme {
-        // 반투명 규칙: 배경/서페이스는 CC(80%), 겹치는 인터랙션 표면은 80(50%).
-        // border·텍스트·작은 요소(badge/상태 점/focus ring)는 불투명.
-        let one_bg = rgba(0xfafafacc); // One Light window bg
-        let one_elevated = rgba(0xffffffcc); // 입력/패널
-        let one_border = rgb(0xd4d4d4);
-        let one_border_subtle = rgb(0xe8e8e8);
-        let one_text = rgb(0x282c34);
-        let one_text_subtle = rgb(0x9d9d9d); // gutter fg
-        let one_hover = rgba(0xe8e8e880);
-        let one_red = rgb(0xe45649);
-        let one_green = rgb(0x50a14f);
-        let one_yellow = rgb(0xc18401);
-        let one_blue = rgb(0x4078f2);
-        let one_blue_hover = rgba(0x5c86e8cc);
+    fn from_kit(kit: &KitTheme) -> Theme {
+        let is_dark = kit.is_dark();
+        let color = |hsla: Hsla| Rgba::from(hsla);
+        let half = |hsla: Hsla| Rgba {
+            a: 128. / 255., // alpha 80
+            ..Rgba::from(hsla)
+        };
+        let pick = |light: Rgba, dark: Rgba| if is_dark { dark } else { light };
+
+        // gpui-kit에 대응 토큰이 없는 색
+        let elevated = pick(rgba(0xffffffcc), rgba(0x2c313acc)); // 입력/패널
+        let border_subtle = pick(rgb(0xe8e8e8), rgb(0x3b4048));
+        let text_system = pick(rgb(0x9d9d9d), rgb(0x7f848e));
 
         Theme {
-            bg_main: one_bg,
-            bg_input: one_elevated,
-            panel: one_elevated,
-            border: one_border,
-            border_subtle: one_border_subtle,
-            text_main: one_text,
-            text_subtle: one_text_subtle,
-            text_system: one_text_subtle,
-            hover: one_hover,
-            accent: one_blue,
-            accent_hover: one_blue_hover,
-            accent_text: one_blue,
-            accent_hover_bg: rgba(0x4078f280), // blue alpha 80
-            focus_ring: one_blue,
-            badge_bg: one_red,
-            badge_text: rgb(0xffffff),
-            text_inverse: rgb(0xffffff),
-            error_text: one_red,
-            danger_hover_bg: rgba(0xe4564980), // red alpha 80
-            danger_text: one_red,
-            status_connected: one_green,
-            status_connecting: one_yellow,
-            status_disconnected: one_red,
-            overlay_scrim: rgba(0x00000080), // black alpha 80
-            menu_bg: rgba(0xffffffcc),       // white CC
-            menu_hover: one_hover,
-            is_dark: false,
-        }
-    }
-
-    // ── One Dark ──
-    pub fn dark() -> Theme {
-        let one_bg = rgba(0x282c34cc); // One Dark window bg
-        let one_bg_input = rgba(0x2c313acc);
-        let one_border = rgb(0x3e4451);
-        let one_border_subtle = rgb(0x3b4048);
-        let one_text = rgb(0xabb2bf);
-        let one_text_subtle = rgb(0x5c6370); // gutter fg
-        let one_text_system = rgb(0x7f848e);
-        let one_hover = rgba(0x3b404880);
-        let one_red = rgb(0xe06c75);
-        let one_green = rgb(0x98c379);
-        let one_yellow = rgb(0xe5c07b);
-        let one_blue = rgb(0x61afef);
-        let one_blue_hover = rgba(0x82aff9cc);
-
-        Theme {
-            bg_main: one_bg,
-            bg_input: one_bg_input,
-            panel: one_bg_input,
-            border: one_border,
-            border_subtle: one_border_subtle,
-            text_main: one_text,
-            text_subtle: one_text_subtle,
-            text_system: one_text_system,
-            hover: one_hover,
-            accent: one_blue,
-            accent_hover: one_blue_hover,
-            accent_text: one_blue,
-            accent_hover_bg: rgba(0x61afef80), // blue alpha 80
-            focus_ring: one_blue,
-            badge_bg: one_red,
-            badge_text: rgb(0xffffff),
-            text_inverse: rgb(0xffffff),
-            error_text: one_red,
-            danger_hover_bg: rgba(0xe06c7580), // red alpha 80
-            danger_text: one_red,
-            status_connected: one_green,
-            status_connecting: one_yellow,
-            status_disconnected: one_red,
-            overlay_scrim: rgba(0x00000080), // black alpha 80
-            menu_bg: rgba(0x21252bcc),       // One Dark 딥 패널 CC
-            menu_hover: one_hover,
-            is_dark: true,
+            bg_main: color(kit.background),
+            bg_input: elevated,
+            panel: elevated,
+            border: color(kit.border),
+            border_subtle,
+            text_main: color(kit.foreground),
+            text_subtle: color(kit.muted_foreground),
+            text_system,
+            hover: color(kit.accent),
+            accent: color(kit.primary),
+            accent_hover: color(kit.primary_hover),
+            accent_text: color(kit.primary),
+            accent_hover_bg: half(kit.primary),
+            focus_ring: color(kit.ring),
+            badge_bg: color(kit.danger),
+            badge_text: color(kit.danger_foreground),
+            text_inverse: color(kit.primary_foreground),
+            error_text: color(kit.danger),
+            danger_hover_bg: half(kit.danger),
+            danger_text: color(kit.danger),
+            status_connected: color(kit.success),
+            status_connecting: color(kit.warning),
+            status_disconnected: color(kit.danger),
+            overlay_scrim: color(kit.overlay),
+            menu_bg: color(kit.popover),
+            menu_hover: color(kit.accent),
+            is_dark,
         }
     }
 }
@@ -223,5 +207,101 @@ pub fn status_dot_color(theme: &Theme, is_connected: bool, is_connecting: bool) 
         theme.status_connecting
     } else {
         theme.status_disconnected
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui_kit::component::try_parse_color;
+
+    fn palette(dark: bool) -> Theme {
+        let config = theme_configs()
+            .into_iter()
+            .find(|config| config.mode.is_dark() == dark)
+            .unwrap();
+        let mut kit = KitTheme::default();
+        kit.apply_config(&config);
+        Theme::from_kit(&kit)
+    }
+
+    /// `0xrrggbbaa` (테마 왕복 변환의 부동소수 오차를 8비트로 반올림)
+    fn hex(color: Rgba) -> u32 {
+        [color.r, color.g, color.b, color.a]
+            .into_iter()
+            .fold(0, |acc, c| (acc << 8) | (c * 255.).round() as u32)
+    }
+
+    fn mapped(theme: &Theme) -> Vec<u32> {
+        [
+            theme.bg_main,
+            theme.border,
+            theme.text_main,
+            theme.text_subtle,
+            theme.hover,
+            theme.accent,
+            theme.accent_hover,
+            theme.accent_hover_bg,
+            theme.focus_ring,
+            theme.badge_text,
+            theme.text_inverse,
+            theme.error_text,
+            theme.danger_hover_bg,
+            theme.status_connected,
+            theme.status_connecting,
+            theme.status_disconnected,
+            theme.overlay_scrim,
+            theme.menu_bg,
+            theme.menu_hover,
+        ]
+        .into_iter()
+        .map(hex)
+        .collect()
+    }
+
+    #[test]
+    fn light_palette_comes_from_the_theme_file() {
+        let theme = palette(false);
+        assert!(!theme.is_dark);
+        assert_eq!(
+            mapped(&theme),
+            [
+                0xfafafacc, 0xd4d4d4ff, 0x282c34ff, 0x9d9d9dff, 0xe8e8e880, 0x4078f2ff, 0x5c86e8cc,
+                0x4078f280, 0x4078f2ff, 0xffffffff, 0xffffffff, 0xe45649ff, 0xe4564980, 0x50a14fff,
+                0xc18401ff, 0xe45649ff, 0x00000080, 0xffffffcc, 0xe8e8e880,
+            ]
+        );
+    }
+
+    #[test]
+    fn dark_palette_comes_from_the_theme_file() {
+        let theme = palette(true);
+        assert!(theme.is_dark);
+        assert_eq!(
+            mapped(&theme),
+            [
+                0x282c34cc, 0x3e4451ff, 0xabb2bfff, 0x5c6370ff, 0x3b404880, 0x61afefff, 0x82aff9cc,
+                0x61afef80, 0x61afefff, 0xffffffff, 0xffffffff, 0xe06c75ff, 0xe06c7580, 0x98c379ff,
+                0xe5c07bff, 0xe06c75ff, 0x00000080, 0x21252bcc, 0x3b404880,
+            ]
+        );
+    }
+
+    /// gpui-kit은 모르는 키나 잘못된 색을 조용히 기본값으로 대체하므로 여기서 확인한다.
+    #[test]
+    fn theme_file_has_only_known_keys_and_valid_colors() {
+        let file: serde_json::Value = serde_json::from_str(THEME_SET).unwrap();
+        for (raw, config) in file["themes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(theme_configs())
+        {
+            let known = serde_json::to_value(&config.colors).unwrap();
+            for (key, value) in raw["colors"].as_object().unwrap() {
+                assert_eq!(known.get(key), Some(value), "unknown key: {key}");
+                assert!(try_parse_color(value.as_str().unwrap()).is_ok(), "{key}");
+            }
+        }
     }
 }

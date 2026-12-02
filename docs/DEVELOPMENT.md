@@ -124,7 +124,7 @@ crates/khannel/src/
 ├── api.rs              # UiApi — tokio 런타임 소유 + khannel-core 명령 브리지
 ├── model.rs            # IrcModel — UiEvent → 서버/채널/메시지 상태 반영
 ├── action.rs           # GPUI 액션 (Quit, Dismiss, 텍스트 편집)
-├── theme.rs            # One Light / One Dark 팔레트
+├── theme.rs            # One Light / One Dark 팔레트 (색: assets/themes/khannel.json, gpui-kit 테마)
 ├── ui/
 │   ├── chat_app.rs     # 루트 뷰 (창 컨트롤 + 사이드바 + 메인 + 모달/컨텍스트 메뉴 조율)
 │   ├── sidebar.rs      # 서버/채널 목록

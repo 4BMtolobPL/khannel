@@ -100,6 +100,9 @@ fn main() {
     });
 
     app.run(move |cx: &mut App| {
+        // gpui-kit 초기화 (테마, 컴포넌트 키 바인딩). 앱 키 바인딩보다 먼저, 창을 열기 전에.
+        gpui_kit::init(cx);
+        theme::init(cx);
         bind_keys(cx);
 
         // macOS 시스템 메뉴바: 앱 이름 메뉴에 "종료" 하나만 둔다. 창이 모두 닫혀 있으면
@@ -280,7 +283,10 @@ fn open_main_window(model: Entity<IrcModel>, cx: &mut App) {
             window_background: gpui_kit::WindowBackgroundAppearance::Transparent,
             ..Default::default()
         },
-        move |window, cx| cx.new(|cx| ChatApp::show(model, window, cx)),
+        move |window, cx| {
+            theme::follow_system(window, cx);
+            cx.new(|cx| ChatApp::show(model, window, cx))
+        },
     )
     .expect("open main window failed");
 }
