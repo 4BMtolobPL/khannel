@@ -3,15 +3,18 @@
 //! 삭제는 되돌릴 수 없으므로(저장된 서버 설정·채널 목록·잠금까지 지워진다) 서버 컨텍스트 메뉴의
 //! "Delete Server"는 이 확인을 거친다. Enter = 삭제, Esc = 취소.
 
-use gpui::{
+use gpui_kit::component::button::ButtonVariants;
+use gpui_kit::{
     ClickEvent, Context, Entity, EventEmitter, FocusHandle, FontWeight, IntoElement, KeyDownEvent,
-    ParentElement, Render, StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
+    ParentElement, Render, Styled, Window, div, prelude::*, px,
 };
 use khannel_core::client::types::ServerId;
 
 use crate::action::Dismiss;
 use crate::model::IrcModel;
-use crate::overlay::modal::{DismissEvent, error_text, modal_overlay, modal_panel};
+use crate::overlay::modal::{
+    DismissEvent, error_text, modal_actions, modal_button, modal_overlay, modal_panel,
+};
 use crate::theme::Theme;
 
 pub struct RemoveServerModal {
@@ -85,10 +88,10 @@ impl Render for RemoveServerModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::current(cx);
 
-        let panel = modal_panel(px(360.), px(20.), theme)
-            .track_focus(&self.focus)
+        let panel = modal_panel(px(360.), px(20.), &self.focus, theme)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "enter" {
+                // 버튼에 포커스가 있으면 Enter는 그 버튼의 몫이다 ("취소"에서 삭제되지 않게)
+                if event.keystroke.key == "enter" && this.focus.is_focused(window) {
                     this.confirm(window, cx);
                     cx.stop_propagation();
                 }
@@ -117,43 +120,16 @@ impl Render for RemoveServerModal {
                             .child("저장된 서버 설정과 채널 목록, 잠금 설정이 함께 삭제됩니다."),
                     )
                     .children(self.error.as_deref().map(|text| error_text(text, theme)))
-                    .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap_x(px(8.))
-                            .pt(px(12.))
-                            .child(
-                                div()
-                                    .id("cancel")
-                                    .cursor_pointer()
-                                    .rounded(px(6.))
-                                    .px(px(12.))
-                                    .py(px(6.))
-                                    .text_sm()
-                                    .hover(|h| h.bg(theme.menu_hover))
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.cancel(window, cx)
-                                    }))
-                                    .child("취소"),
-                            )
-                            .child(
-                                div()
-                                    .id("confirm")
-                                    .cursor_pointer()
-                                    .rounded(px(6.))
-                                    .px(px(12.))
-                                    .py(px(6.))
-                                    .text_sm()
-                                    .bg(theme.danger_text)
-                                    .text_color(theme.text_inverse)
-                                    .hover(|h| h.opacity(0.85))
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.confirm(window, cx)
-                                    }))
-                                    .child("삭제"),
-                            ),
-                    ),
+                    .child(modal_actions(
+                        modal_button("cancel", "취소").ghost().on_click(
+                            cx.listener(|this, _: &ClickEvent, window, cx| this.cancel(window, cx)),
+                        ),
+                        modal_button("confirm", "삭제").danger().on_click(
+                            cx.listener(|this, _: &ClickEvent, window, cx| {
+                                this.confirm(window, cx)
+                            }),
+                        ),
+                    )),
             );
 
         modal_overlay(

@@ -10,16 +10,8 @@ homepage.workspace = true
 publish = false
 
 [dependencies]
-gpui = { git = "https://github.com/zed-industries/zed.git" }
-# 앱 부트스트랩(Platform 제공)은 gpui_platform 크레이트가 담당.
-# 대상 OS(Linux X11/Wayland + macOS)에 맞춰 linux 백엔드 feature를 켠다.
-# font-kit: macOS에서 텍스트가 아예 렌더되지 않는 문제의 수정 서페이스
-# (font-kit은 gpui_macos에만 노출되므로 linux 빌드에는 영향 없음).
-gpui_platform = { git = "https://github.com/zed-industries/zed.git", features = [
-    "wayland",
-    "x11",
-    "font-kit",
-] }
+# GPUI(gpui-pre 계열) + 컴포넌트 + 에셋. 플랫폼 feature(wayland, x11, font-kit)는 gpui-kit이 켠다.
+gpui-kit = "0.9.1"
 khannel-core = { path = "../khannel-core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -29,9 +21,12 @@ chrono = { workspace = true }
 uuid.workspace = true
 tracing = { workspace = true }
 directories = "6"
-unicode-segmentation = "1"
 # 사이드바 서버/채널 자연 정렬 (#2 < #10)
 alphanumeric-sort = "1.5.8"
+
+[dev-dependencies]
+# 창을 띄우는 UI 테스트용. gpui-kit이 쓰는 gpui와 같은 버전이어야 한다 (기능만 더 켠다).
+gpui-pre = { version = "0.3.12", features = ["test-support"] }
 
 # Linux 시스템 트레이 (D-Bus StatusNotifierItem, 순수 Rust — GTK 불필요)
 [target.'cfg(target_os = "linux")'.dependencies]

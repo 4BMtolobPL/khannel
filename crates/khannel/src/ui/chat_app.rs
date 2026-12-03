@@ -5,13 +5,17 @@
 //! `showServerModal`/`showChannelModal`/`showChangeNickModal`/컨텍스트 메뉴 state가
 //! 이 엔티티의 필드로 이관되었다.
 
-use gpui::{
-    ClickEvent, Context, Decorations, Entity, FontWeight, IntoElement, MouseButton, MouseMoveEvent,
-    ParentElement, Pixels, Point, Render, Styled, Window, WindowControlArea, div, prelude::*, px,
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::{Sizable, window_paddings};
+use gpui_kit::{
+    ClickEvent, Context, Decorations, Entity, FontWeight, IntoElement, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ParentElement, Pixels, Point, Render, Styled, Window, WindowControlArea, div,
+    prelude::*, px,
 };
 use khannel_core::client::types::ServerId;
 
-use crate::assets::{ICON_CHECK, ICON_MENU, ICON_SETTINGS, ICON_X};
+use crate::action::Dismiss;
+use crate::assets::{ICON_MENU, ICON_SETTINGS, ICON_X};
 use crate::model::{IrcModel, MessageType, UiServerStatus};
 use crate::overlay::change_nick_modal::ChangeNickModal;
 use crate::overlay::channel_join_modal::ChannelJoinModal;
@@ -25,7 +29,6 @@ use crate::theme::Theme;
 use crate::ui::input_bar::InputBar;
 use crate::ui::message_view::MessageView;
 use crate::ui::sidebar::{Sidebar, SidebarEvent};
-use crate::ui::window_frame::window_frame;
 
 // ── 창 컨트롤 줄 기하 (zeron shell.rs / theme.rs 수치) ──
 /// 창 맨 위의 컨트롤 줄 높이 — 신호등/사이드바 토글/닫기 버튼이 놓이는 높이이자 사이드바·메인
@@ -78,6 +81,9 @@ struct UserMenuState {
 
 // ==================================== ChatApp ====================================
 
+/// Esc(`Dismiss`) 바인딩 범위. gpui-kit이 Root에 띄우는 오버레이는 이 밖이라 자체 Esc 처리를 쓴다.
+pub const KEY_CONTEXT: &str = "ChatApp";
+
 pub struct ChatApp {
     model: Entity<IrcModel>,
     sidebar: Entity<Sidebar>,
@@ -110,8 +116,8 @@ pub struct ChatApp {
 
 impl ChatApp {
     /// `model`은 앱 수준에서 만들어 넘긴다 — 창을 닫았다 다시 열어도 IRC 상태가 이어진다.
-    /// (키 바인딩/전역 Dismiss 리스너는 main.rs에서 앱 전체 1회 등록)
-    pub fn show(model: Entity<IrcModel>, window: &Window, cx: &mut Context<Self>) -> Self {
+    /// (키 바인딩은 main.rs에서 앱 전체 1회 등록)
+    pub fn show(model: Entity<IrcModel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // 자식 뷰/모달
         let sidebar = cx.new(|cx| Sidebar::new(model.clone(), cx));
         let message_view = cx.new(|cx| MessageView::new(model.clone(), cx));
@@ -385,7 +391,7 @@ impl ChatApp {
                             .get(&id)
                             .map(|server| server.name.clone());
                         if let Some(name) = name {
-                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(name));
+                            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(name));
                         }
                     }
                 }),
@@ -477,7 +483,7 @@ impl ChatApp {
                     let name = state.channel_name.clone();
                     move |_, _, cx| {
                         chat.update(cx, |this, cx| this.close_menus(cx));
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(name.clone()));
+                        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(name.clone()));
                     }
                 }),
             );
@@ -526,7 +532,7 @@ impl ChatApp {
                     let nick = state.nick.clone();
                     move |_, _, cx| {
                         chat.update(cx, |this, cx| this.close_menus(cx));
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(nick.clone()));
+                        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(nick.clone()));
                     }
                 }),
             );
@@ -543,7 +549,11 @@ impl ChatApp {
 
     /// 창 이동 영역: 누른 채 움직이면 창 이동, 더블클릭이면 확대/축소.
     /// 사이드바·메인 영역의 위쪽 여백에 쓰인다 (시스템 타이틀바 대체, zeron `titlebar_drag_region`).
-    fn drag_region(&self, id: &'static str, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    fn drag_region(
+        &self,
+        id: &'static str,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
         let is_macos = cfg!(target_os = "macos");
         div()
             .id(id)
@@ -551,7 +561,9 @@ impl ChatApp {
             .window_control_area(WindowControlArea::Drag)
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, _, _, _| this.title_drag_pending = true),
+                cx.listener(|this, event: &MouseDownEvent, window, _| {
+                    this.title_drag_pending = !on_resize_edge(event.position, window);
+                }),
             )
             .on_mouse_up(
                 MouseButton::Left,
@@ -585,7 +597,7 @@ impl ChatApp {
     /// 자리에 머문다. 컨테이너 자체는 리스너가 없어 버튼 사이 빈 곳은 아래 창 이동 영역으로
     /// 통과하고, 버튼은 `occlude`로 아래로 이벤트를 넘기지 않는다. island 배경은 x=6부터
     /// 컨트롤 끝까지 걸쳐 macOS 신호등까지 하나의 묶음으로 감싼다.
-    fn render_corner_controls(&self, window: &Window, cx: &mut Context<Self>) -> gpui::Div {
+    fn render_corner_controls(&self, window: &Window, cx: &mut Context<Self>) -> gpui_kit::Div {
         let theme = Theme::current(cx);
         let cluster_start = if !cfg!(target_os = "macos") {
             0.
@@ -652,9 +664,9 @@ impl ChatApp {
         &self,
         theme: Theme,
         cx: &mut Context<Self>,
-    ) -> gpui::Stateful<gpui::Div> {
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
         let open = self.message_filter_open;
-        let icon = gpui::svg()
+        let icon = gpui_kit::svg()
             .path(ICON_SETTINGS)
             .size(px(15.))
             .text_color(if open {
@@ -701,22 +713,21 @@ impl ChatApp {
             .map(|kind| {
                 let checked = model.is_message_type_visible(kind);
                 let model = self.model.clone();
-                div()
-                    .id(kind.label())
-                    .flex()
-                    .items_center()
-                    .gap_x(px(8.))
+                Checkbox::new(kind.label())
+                    .label(kind.label())
+                    .checked(checked)
+                    .small()
+                    .tab_stop(false)
+                    .cursor_pointer()
                     .px(px(6.))
                     .py(px(4.))
                     .rounded(px(5.))
-                    .cursor_pointer()
+                    .text_size(px(12.))
                     .hover(|h| h.bg(theme.row_hover()))
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         model.update(cx, |m, cx| m.toggle_message_type(kind, cx));
                     })
-                    .child(checkbox(checked, theme))
-                    .child(kind.label())
             })
             .collect();
 
@@ -754,11 +765,11 @@ impl ChatApp {
             )
             .children(rows);
 
-        gpui::deferred(
-            gpui::anchored()
-                .anchor(gpui::Anchor::TopLeft)
+        gpui_kit::deferred(
+            gpui_kit::anchored()
+                .anchor(gpui_kit::Anchor::TopLeft)
                 // 이 앵커의 위치는 버튼의 왼쪽 위 — 버튼 높이만큼 아래로, 조금 더 띄운다
-                .offset(gpui::point(px(0.), CONTROL_SIZE + px(6.)))
+                .offset(gpui_kit::point(px(0.), CONTROL_SIZE + px(6.)))
                 .snap_to_window_with_margin(px(8.))
                 .child(panel),
         )
@@ -767,7 +778,11 @@ impl ChatApp {
 
     /// Linux CSD일 때 창 오른쪽 위의 닫기 버튼 (zeron `render_linux_caption_controls`).
     /// 서버 측 장식이면 시스템 타이틀바에 이미 닫기 버튼이 있으므로 그리지 않는다.
-    fn render_close_control(&self, window: &Window, cx: &mut Context<Self>) -> Option<gpui::Div> {
+    fn render_close_control(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui_kit::Div> {
         let show_close = !cfg!(target_os = "macos")
             && matches!(window.window_decorations(), Decorations::Client { .. });
         if !show_close {
@@ -787,15 +802,15 @@ impl ChatApp {
                 .child(
                     window_control_button(
                         "window-close",
-                        gpui::svg()
+                        gpui_kit::svg()
                             .path(ICON_X)
                             .size(px(14.))
                             .text_color(theme.text_subtle)
-                            .group_hover("window-close", |s| s.text_color(gpui::white())),
+                            .group_hover("window-close", |s| s.text_color(gpui_kit::white())),
                         theme,
                     )
                     // zeron linux_caption_button: 닫기는 빨간 배경 + 흰 X
-                    .hover(|h| h.bg(gpui::rgb(0xe81123)))
+                    .hover(|h| h.bg(gpui_kit::rgb(0xe81123)))
                     // 트레이가 있으면 창만 닫히고 앱은 트레이에 남는다. 트레이가 없으면 마지막 창을 닫을 때
                     // 앱이 종료된다(on_app_quit → graceful shutdown). main.rs `setup_tray` 참고.
                     .on_click(|_, window, cx| {
@@ -816,7 +831,7 @@ fn window_control_button(
     id: &'static str,
     glyph: impl IntoElement,
     theme: Theme,
-) -> gpui::Stateful<gpui::Div> {
+) -> gpui_kit::Stateful<gpui_kit::Div> {
     div()
         .id(id)
         .group(id)
@@ -833,25 +848,15 @@ fn window_control_button(
         .child(glyph)
 }
 
-/// 14px 체크박스 상자: 켜져 있으면 강조색 배경 + 흰 체크, 꺼져 있으면 테두리만.
-fn checkbox(checked: bool, theme: Theme) -> gpui::Div {
-    div()
-        .flex_none()
-        .size(px(14.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(3.))
-        .border_1()
-        .when(checked, |d| {
-            d.border_color(theme.accent).bg(theme.accent).child(
-                gpui::svg()
-                    .path(ICON_CHECK)
-                    .size(px(10.))
-                    .text_color(gpui::white()),
-            )
-        })
-        .when(!checked, |d| d.border_color(theme.border))
+/// 창 안쪽 리사이즈 띠(gpui-kit `WindowBorder`, 테두리에서 안쪽 4px) 위인지. 여기서 누르면
+/// 리사이즈가 시작되므로 창 이동을 함께 시작하지 않는다. 타일링된 변과 macOS에는 띠가 없다.
+fn on_resize_edge(pos: Point<Pixels>, window: &Window) -> bool {
+    const BAND: Pixels = px(4.);
+    let pad = window_paddings(window);
+    let width = window.viewport_size().width;
+    (pad.top > px(0.) && pos.y <= pad.top + BAND)
+        || (pad.left > px(0.) && pos.x <= pad.left + BAND)
+        || (pad.right > px(0.) && pos.x >= width - pad.right - BAND)
 }
 
 /// 사이드바 토글 아이콘(☰).
@@ -859,8 +864,8 @@ fn checkbox(checked: bool, theme: Theme) -> gpui::Div {
 /// `☰` 글자는 macOS에서 대체 폰트로 그려지는데, 그 폰트의 글자 높이 정보 때문에 버튼 상자를
 /// 가운데 정렬해도 그림이 좌하단으로 쏠렸다. SVG로 그리면 폰트와 무관하게 정확히 가운데에 온다.
 /// svg는 부모 글자색을 상속하지 않으므로 버튼 hover 시 색은 group hover로 바꾼다.
-fn hamburger_icon(theme: Theme) -> gpui::Svg {
-    gpui::svg()
+fn hamburger_icon(theme: Theme) -> gpui_kit::Svg {
+    gpui_kit::svg()
         .path(ICON_MENU)
         .size(px(15.))
         .text_color(theme.text_subtle)
@@ -891,12 +896,13 @@ impl Render for ChatApp {
         let corner_controls = self.render_corner_controls(window, cx);
         let close_control = self.render_close_control(window, cx);
 
-        let content = div()
+        div()
             .relative()
             .size_full()
             .flex()
-            .bg(theme.bg_main)
-            .text_color(theme.text_main)
+            // Esc → 컨텍스트 메뉴 닫기. 모달이 Dismiss를 소비하지 못한 경우 여기까지 버블링된다.
+            .key_context(KEY_CONTEXT)
+            .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.close_menus(cx)))
             // ── 좌측 사이드바 (토글): 창 전체 높이의 톤 + 오른쪽 hairline (zeron sidebar tone).
             //    위쪽 여백(창 이동 영역, 컨트롤 자리) 아래로 서버/채널 목록 ──
             .when(self.sidebar_open, |d| {
@@ -948,9 +954,6 @@ impl Render for ChatApp {
             // ── 컨텍스트 메뉴 ──
             .children(server_menu.map(|state| self.render_server_menu(state, cx)))
             .children(channel_menu.map(|state| self.render_channel_menu(state, cx)))
-            .children(user_menu.map(|state| self.render_user_menu(state, cx)));
-
-        // Linux CSD: 그림자/테두리/가장자리 리사이즈 (macOS는 그대로 통과)
-        window_frame(content, window, cx)
+            .children(user_menu.map(|state| self.render_user_menu(state, cx)))
     }
 }

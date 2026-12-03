@@ -7,14 +7,14 @@
 
 | 레이어       | 기술                                                        |
 | ------------ | ----------------------------------------------------------- |
-| UI           | GPUI (zed-industries/zed, git dependency)                   |
+| UI           | GPUI + gpui-kit (crates.io)                                 |
 | IRC 코어     | Rust, Tokio (async runtime), irc crate                      |
 | 대상 OS      | Linux (X11, Wayland), macOS                                 |
 | 코드 품질    | rustfmt, clippy                                             |
 
 ## 개발 환경
 
-- [Rust](https://www.rust-lang.org/tools/install) stable 1.98 이상 (GPUI 요구사항)
+- [Rust](https://www.rust-lang.org/tools/install) stable 1.98 이상
 - Linux 시스템 라이브러리:
 
   ```bash
@@ -124,14 +124,13 @@ crates/khannel/src/
 ├── api.rs              # UiApi — tokio 런타임 소유 + khannel-core 명령 브리지
 ├── model.rs            # IrcModel — UiEvent → 서버/채널/메시지 상태 반영
 ├── action.rs           # GPUI 액션 (Quit, Dismiss, 텍스트 편집)
-├── theme.rs            # One Light / One Dark 팔레트
+├── theme.rs            # One Light / One Dark 팔레트 (색: assets/themes/khannel.json, gpui-kit 테마)
 ├── ui/
-│   ├── chat_app.rs     # 루트 뷰 (창 컨트롤 + 사이드바 + 메인 + 모달/컨텍스트 메뉴 조율)
+│   ├── chat_app.rs     # 루트 뷰, gpui-kit Root 안에 놓임 (창 컨트롤 + 사이드바 + 메인 + 모달/컨텍스트 메뉴 조율)
 │   ├── sidebar.rs      # 서버/채널 목록
 │   ├── message_view.rs # 메시지 목록 (가상화 list, 자동 스크롤, Unread Divider)
 │   ├── input_bar.rs    # 잠금 토글 + 메시지 입력 + Send
-│   ├── input.rs        # IME 지원 단일 줄 TextInput
-│   └── window_frame.rs # Linux client-side decorations (그림자/테두리/가장자리 리사이즈)
+│   └── input.rs        # 공통 한 줄 입력창 (gpui-kit Input)
 └── overlay/
     ├── modal.rs        # 모달 공통 프레임 (스크림/패널)
     ├── server_modal.rs # 서버 연결

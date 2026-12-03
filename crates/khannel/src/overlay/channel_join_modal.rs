@@ -2,39 +2,36 @@
 //!
 //! Svelte `ChannelJoinModal.svelte`의 포팅.
 
-use gpui::{
-    App, ClickEvent, Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
+use gpui_kit::component::button::ButtonVariants;
+use gpui_kit::component::input::InputState;
+use gpui_kit::{
+    App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
+    ParentElement, Render, Styled, Window, div, px,
 };
 
 use crate::action::Dismiss;
 use crate::model::IrcModel;
-use crate::overlay::modal::{DismissEvent, error_text, modal_overlay, modal_panel};
+use crate::overlay::modal::{
+    DismissEvent, error_text, modal_actions, modal_button, modal_overlay, modal_panel,
+};
 use crate::theme::Theme;
-use crate::ui::input::{TextInput, TextInputEvent};
+use crate::ui::input::{new_input, on_submit, set_text, text_field};
 
 pub struct ChannelJoinModal {
     model: Entity<IrcModel>,
-    name: Entity<TextInput>,
+    name: Entity<InputState>,
     error: Option<String>,
+    /// Tab 이동을 모달 안에 가두는 패널 포커스
+    focus: FocusHandle,
 }
 
 impl EventEmitter<DismissEvent> for ChannelJoinModal {}
 
 impl ChannelJoinModal {
-    pub fn new(model: Entity<IrcModel>, window: &Window, cx: &mut Context<Self>) -> Self {
-        let name = cx.new(|cx| TextInput::new(cx).with_placeholder("#channel"));
+    pub fn new(model: Entity<IrcModel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let name = new_input("#channel", window, cx);
 
-        cx.subscribe_in(
-            &name,
-            window,
-            |this, _input, event: &TextInputEvent, window, cx| {
-                if let TextInputEvent::Submit(_) = event {
-                    this.submit(window, cx);
-                }
-            },
-        )
-        .detach();
+        on_submit(&name, window, cx, Self::submit);
 
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
 
@@ -42,17 +39,18 @@ impl ChannelJoinModal {
             model,
             name,
             error: None,
+            focus: cx.focus_handle(),
         }
     }
 
     pub fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.name.update(cx, |input, cx| input.clear(window, cx));
+        set_text(&self.name, "", window, cx);
         self.error = None;
         cx.notify();
     }
 
     pub fn focus_first(&self, window: &mut Window, cx: &mut App) {
-        let focus = self.name.read(cx).focus_handle(cx);
+        let focus = self.name.focus_handle(cx);
         window.focus(&focus, cx);
     }
 
@@ -68,7 +66,7 @@ impl ChannelJoinModal {
     }
 
     fn submit(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        let name = self.name.read(cx).text().trim().to_string();
+        let name = self.name.read(cx).value().trim().to_string();
 
         if let Some(error) = self.validate(&name) {
             self.error = Some(error.to_string());
@@ -101,13 +99,13 @@ impl Render for ChannelJoinModal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::current(cx);
 
-        let panel = modal_panel(px(384.), px(20.), theme) // max-w-sm p-5
+        let panel = modal_panel(px(384.), px(20.), &self.focus, theme) // max-w-sm p-5
             .child(
                 // Svelte: header mb-4 text-lg font-semibold
                 div()
                     .mb(px(16.))
                     .text_lg()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                     .child("채널 추가"),
             )
             .child(
@@ -115,59 +113,16 @@ impl Render for ChannelJoinModal {
                     .flex()
                     .flex_col()
                     .gap_y(px(12.)) // space-y-3
-                    .child(
-                        div()
-                            .rounded(px(6.))
-                            .px(px(12.))
-                            .py(px(8.))
-                            .text_sm()
-                            .bg(theme.bg_input)
-                            .border_1()
-                            .border_color(if self.name.read(cx).is_focused(window) {
-                                theme.focus_ring
-                            } else {
-                                theme.border
-                            })
-                            .child(self.name.clone()),
-                    )
+                    .child(text_field(&self.name, false, window, cx))
                     .children(self.error.as_deref().map(|text| error_text(text, theme)))
-                    .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap_x(px(8.))
-                            .pt(px(12.))
-                            .child(
-                                div()
-                                    .id("cancel")
-                                    .cursor_pointer()
-                                    .rounded(px(6.))
-                                    .px(px(12.))
-                                    .py(px(6.))
-                                    .text_sm()
-                                    .hover(|h| h.bg(theme.menu_hover))
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.cancel(window, cx)
-                                    }))
-                                    .child("취소"),
-                            )
-                            .child(
-                                div()
-                                    .id("submit")
-                                    .cursor_pointer()
-                                    .rounded(px(6.))
-                                    .px(px(12.))
-                                    .py(px(6.))
-                                    .text_sm()
-                                    .bg(theme.accent)
-                                    .text_color(theme.text_inverse)
-                                    .hover(|h| h.bg(theme.accent_hover))
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.submit(window, cx)
-                                    }))
-                                    .child("추가"),
-                            ),
-                    ),
+                    .child(modal_actions(
+                        modal_button("cancel", "취소").ghost().on_click(
+                            cx.listener(|this, _: &ClickEvent, window, cx| this.cancel(window, cx)),
+                        ),
+                        modal_button("submit", "추가").primary().on_click(
+                            cx.listener(|this, _: &ClickEvent, window, cx| this.submit(window, cx)),
+                        ),
+                    )),
             );
 
         modal_overlay(

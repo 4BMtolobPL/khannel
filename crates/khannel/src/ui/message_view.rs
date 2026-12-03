@@ -12,7 +12,7 @@
 
 use std::collections::HashSet;
 
-use gpui::{
+use gpui_kit::{
     Context, Entity, FontWeight, IntoElement, ListAlignment, ListState, ParentElement, Render,
     Styled, Window, div, list, prelude::*, px,
 };
@@ -76,7 +76,7 @@ impl MessageView {
     pub fn new(model: Entity<IrcModel>, cx: &mut Context<Self>) -> Self {
         let list_state = ListState::new(0, ListAlignment::Top, px(OVERDRAW));
         // Svelte의 isBottom 자동 스크롤: 새 메시지가 오면 맨 아래에서 따라간다.
-        list_state.set_follow_mode(gpui::FollowMode::Tail);
+        list_state.set_follow_mode(gpui_kit::FollowMode::Tail);
 
         // onScroll → 맨 아래면 lastReadMessageId 갱신.
         // N.B. 스크롤 핸들러는 ListState의 RefCell이 빌려진 상태에서 호출되므로
@@ -215,12 +215,12 @@ impl MessageView {
                 // Svelte restoreScroll: 마지막 읽은 메시지를 맨 위로 (scrollIntoView block:"start").
                 // 미확인 메시지가 화면 안에 다 들어오면 레이아웃에서 Tail following이 재개된다.
                 self.list_state.pause_following_tail();
-                self.list_state.scroll_to(gpui::ListOffset {
+                self.list_state.scroll_to(gpui_kit::ListOffset {
                     item_ix: index.saturating_sub(1),
                     offset_in_item: px(0.),
                 });
             } else {
-                self.list_state.set_follow_mode(gpui::FollowMode::Tail);
+                self.list_state.set_follow_mode(gpui_kit::FollowMode::Tail);
             }
 
             // 이번 프레임 레이아웃이 끝나야 following 여부가 확정된다(맨 아래로 복원되면
@@ -232,7 +232,7 @@ impl MessageView {
     }
 
     /// Unread divider: 메시지 영역 너비 전체의 실선 + 가운데 문구.
-    fn render_divider(theme: Theme) -> gpui::Div {
+    fn render_divider(theme: Theme) -> gpui_kit::Div {
         let line = || div().flex_1().h(px(1.)).bg(theme.accent_text);
         div()
             .w_full()
@@ -259,7 +259,7 @@ impl MessageView {
         visible: bool,
         own_nickname: &Option<String>,
         theme: Theme,
-    ) -> gpui::AnyElement {
+    ) -> gpui_kit::AnyElement {
         // 숨긴 메시지는 목록에서 빼지 않고 높이 0으로 그린다 — 인덱스(divider, splice)가 그대로 유지된다.
         // divider 위치는 숨김과 상관없이 그린다
         if !visible {

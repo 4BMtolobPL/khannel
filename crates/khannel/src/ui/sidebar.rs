@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use gpui::{
+use gpui_kit::{
     App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     IntoElement, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Render, ScrollStrategy,
     Styled, UniformListScrollHandle, Window, div, prelude::*, px, relative, uniform_list,
@@ -128,7 +128,7 @@ const PREFIX_HELP: &[(&str, &str, &str)] = &[
 ];
 
 /// 권한 기호 색: op 이상(`~&@`)은 강조색, 나머지는 흐린 색
-fn prefix_color(symbol: Option<char>, theme: Theme) -> gpui::Rgba {
+fn prefix_color(symbol: Option<char>, theme: Theme) -> gpui_kit::Rgba {
     match symbol {
         Some('~' | '&' | '@') => theme.accent_text,
         _ => theme.text_subtle,
@@ -136,7 +136,7 @@ fn prefix_color(symbol: Option<char>, theme: Theme) -> gpui::Rgba {
 }
 
 /// unread 배지 (16px 높이 알약). 알림 성격이라 zeron의 흐린 count 배지와 달리 강조색을 유지한다.
-fn badge(unread: u32, theme: Theme) -> gpui::Div {
+fn badge(unread: u32, theme: Theme) -> gpui_kit::Div {
     div()
         .flex_none()
         .h(px(16.))
@@ -160,11 +160,11 @@ fn badge(unread: u32, theme: Theme) -> gpui::Div {
 /// 사이드바 행 공통 모양: 선택이면 wash 배경 + 본래 글자색, 아니면 80% 글자 + hover wash.
 /// (zeron session row — 선택 링 없이 wash만으로 표시)
 fn row(
-    id: impl Into<gpui::ElementId>,
+    id: impl Into<gpui_kit::ElementId>,
     height: Pixels,
     selected: bool,
     theme: Theme,
-) -> gpui::Stateful<gpui::Div> {
+) -> gpui_kit::Stateful<gpui_kit::Div> {
     div()
         .id(id)
         .w_full()
@@ -188,7 +188,7 @@ fn row(
 }
 
 /// 행 안의 이름 (넘치면 잘림)
-fn row_label(text: String) -> gpui::Div {
+fn row_label(text: String) -> gpui_kit::Div {
     div()
         .flex_1()
         .min_w_0()
@@ -269,7 +269,7 @@ impl Render for Sidebar {
                                 cx.emit(SidebarEvent::OpenServerModal);
                             }))
                             .child(
-                                gpui::svg()
+                                gpui_kit::svg()
                                     .path(ICON_PLUS)
                                     .size(px(12.))
                                     .text_color(header_glyph)
@@ -370,7 +370,7 @@ impl Sidebar {
         current_channel_id: &Option<String>,
         theme: Theme,
         cx: &Context<Self>,
-    ) -> gpui::Div {
+    ) -> gpui_kit::Div {
         let model = self.model.clone();
         let channels: Vec<Channel> = model
             .read(cx)
@@ -445,7 +445,7 @@ impl Sidebar {
         users: Vec<ChannelUser>,
         theme: Theme,
         cx: &mut Context<Self>,
-    ) -> gpui::Div {
+    ) -> gpui_kit::Div {
         // 채널을 바꾸면 이전 채널의 스크롤 위치를 이어받지 않게 맨 위로
         let channel_id = self.model.read(cx).current_channel_id().map(str::to_string);
         if channel_id != self.users_channel_id {
@@ -479,7 +479,7 @@ impl Sidebar {
             }))
             .child(
                 div().flex_none().w(px(10.)).flex().items_center().child(
-                    gpui::svg()
+                    gpui_kit::svg()
                         .path(if collapsed {
                             ICON_CHEVRON_RIGHT
                         } else {
@@ -580,7 +580,7 @@ impl Sidebar {
         &self,
         theme: Theme,
         cx: &mut Context<Self>,
-    ) -> gpui::Stateful<gpui::Div> {
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
         let open = self.users_help_open;
         let icon_color = if open {
             theme.text_main
@@ -611,7 +611,7 @@ impl Sidebar {
                 cx.notify();
             }))
             .child(
-                gpui::svg()
+                gpui_kit::svg()
                     .path(ICON_CIRCLE_HELP)
                     .size(HELP_ICON_SIZE)
                     .text_color(icon_color)
@@ -686,11 +686,11 @@ impl Sidebar {
                     .child("서버마다 쓰는 기호가 다를 수 있습니다."),
             );
 
-        gpui::deferred(
-            gpui::anchored()
-                .anchor(gpui::Anchor::BottomRight)
+        gpui_kit::deferred(
+            gpui_kit::anchored()
+                .anchor(gpui_kit::Anchor::BottomRight)
                 // 이 앵커의 위치는 버튼의 왼쪽 위 — 버튼 폭만큼 오른쪽으로, 조금 위로 띄운다
-                .offset(gpui::point(HELP_BUTTON_SIZE, px(-6.)))
+                .offset(gpui_kit::point(HELP_BUTTON_SIZE, px(-6.)))
                 .snap_to_window_with_margin(px(8.))
                 .child(panel),
         )

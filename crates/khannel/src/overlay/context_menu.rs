@@ -4,12 +4,12 @@
 //! 좌표/노출 플래그는 기존 state와 동일하게 ChatApp이 소유하고, 외부 클릭 시
 //! 닫는 동작은 `on_mouse_down_out`으로 구현한다 (Svelte의 window click listener 대체).
 
-use gpui::{Div, IntoElement, Styled, div, prelude::*, px};
+use gpui_kit::{Div, IntoElement, Styled, div, prelude::*, px};
 
 use crate::theme::Theme;
 
 /// 메뉴 컨테이너. Svelte: `min-w-48 bg-white/95 backdrop-blur-md border rounded-lg shadow-xl py-1.5`
-pub fn context_menu_container(theme: Theme) -> gpui::Stateful<Div> {
+pub fn context_menu_container(theme: Theme) -> gpui_kit::Stateful<Div> {
     div()
         .id("context-menu")
         // 메뉴 아래(사이드바 row 등)의 hitbox가 hovered로 판정되지 않게 막는다.
@@ -46,7 +46,7 @@ pub fn context_menu_item(
     label: &'static str,
     style: MenuItemStyle,
     theme: Theme,
-) -> gpui::Stateful<Div> {
+) -> gpui_kit::Stateful<Div> {
     div()
         .id(id)
         .w_full()
@@ -78,13 +78,13 @@ pub fn context_menu_separator(theme: Theme) -> Div {
 /// 컨텍스트 메뉴를 윈도우 좌표(position)에 띄우는 deferred 엘리먼트.
 /// `snap_to_window_with_margin`으로 화면 밖으로 나가지 않게 클램프한다.
 pub fn anchored_menu(
-    position: gpui::Point<gpui::Pixels>,
-    menu: gpui::Stateful<Div>,
+    position: gpui_kit::Point<gpui_kit::Pixels>,
+    menu: gpui_kit::Stateful<Div>,
 ) -> impl IntoElement {
-    gpui::deferred(
-        gpui::anchored()
+    gpui_kit::deferred(
+        gpui_kit::anchored()
             .position(position)
-            .snap_to_window_with_margin(gpui::px(8.))
+            .snap_to_window_with_margin(gpui_kit::px(8.))
             .child(menu),
     )
 }

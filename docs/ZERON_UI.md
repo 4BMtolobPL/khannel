@@ -5,7 +5,7 @@
 > `crates/ui/src/shell/spaces.rs`
 > 대상: khannel 앱의 창 왼쪽 위 컨트롤(버튼 island)과 사이드바
 
-khannel은 GPUI(zed git dep) 외의 UI 의존성을 두지 않는다. zeron의 창 상단 컨트롤과 사이드바를
+작성 당시 khannel은 GPUI(zed git dep) 외의 UI 의존성을 두지 않았다(이후 #79에서 gpui-kit으로 전환). zeron의 창 상단 컨트롤과 사이드바를
 가능한 한 비슷하게 옮기되, 이 원칙 안에서 바로 할 수 있는 것만 적용했다. 너무 복잡하거나
 의존성을 넣는 편이 나은 것은 아래 "보류"에 정리한다.
 
@@ -53,7 +53,7 @@ khannel 고유로 남긴 것:
 | **Linux 창 버튼 배치를 데스크톱 설정에서 읽기** (GNOME `button-layout`, 최소화/최대화) | `linux_captions`, `render_linux_caption_controls` | 설정을 읽으려면 D-Bus/portal(`zbus`, `ashpd` 등) 의존성이 필요하다. 사용자 결정으로 닫기 버튼만 오른쪽 위에 둔다. |
 | **플로팅 CSD 창의 둥근 모서리** | `window_corner_radius`, 레이어마다 rounded 처리 | gpui는 자식을 둥글게 clip하지 못해, 창 가장자리에 닿는 모든 레이어가 각자 모서리를 둥글게 해야 한다. 레이아웃 전반에 손이 간다. 지금은 직각 테두리 + 그림자. |
 | **사이드바 기능** (폭 조절 grabber와 저장, 섹션 접기/펼치기 chevron, 드래그 재정렬, 고정 섹션, 정렬 변경 애니메이션) | `sidebar_sections.rs`, `sidebar_pins.rs`, `render_chat_sidebar` | 기능 범위 자체가 크다. 필요해지면 항목별로 따로 진행. |
-| **gpui-component** | `gpui-base` (zeronsh/gpui-component 포크, zeron 전용 gpui 포크 `zeronsh/zui`에 고정) | zeron은 자체 gpui 포크를 쓰므로 이 컴포넌트 라이브러리를 khannel의 zed gpui와 함께 쓸 수 없다(MIGRATION.md Phase 3의 crates.io 판과 같은 이유). |
+| **gpui-component** | `gpui-base` (zeronsh/gpui-component 포크, zeron 전용 gpui 포크 `zeronsh/zui`에 고정) | zeron은 자체 gpui 포크를 쓰므로 이 컴포넌트 라이브러리를 khannel의 zed gpui와 함께 쓸 수 없다(MIGRATION.md Phase 3의 crates.io 판과 같은 이유). → #79에서 crates.io의 `gpui-kit`(gpui-component 포함)으로 전환해 해소. |
 | **타이포그래피 설정** (rem 크기 설정, `ui_rems`, 모노 폰트 배지) | `typography.rs` | 설정 시스템이 없어 고정 크기(13px 행, 12px 헤더)로 두었다. |
 
 ## 3. 참고

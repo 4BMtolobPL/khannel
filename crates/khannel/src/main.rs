@@ -16,21 +16,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{
+use gpui_kit::{
     App, Bounds, Entity, Global, KeyBinding, Menu, MenuItem, Size, TitlebarOptions, WindowBounds,
-    WindowDecorations, WindowOptions, point, prelude::*, px,
+    WindowDecorations, WindowOptions, application, point, prelude::*, px,
 };
-use gpui_platform::application;
 use khannel_core::client::persistence::KhannelStateSnapshot;
 use khannel_core::fs;
 use khannel_core::logging;
 use khannel_core::memento::Memento;
 
-use crate::action::{
-    Backspace, Copy, Cut, Delete, DeleteWordLeft, DeleteWordRight, Dismiss, End, Home, Left, Paste,
-    Quit, Right, SelectAll, SelectLeft, SelectRight, SelectWordLeft, SelectWordRight, WordLeft,
-    WordRight,
-};
+use crate::action::{Dismiss, Quit};
 use crate::api::{UiApi, build_khannel, setup};
 use crate::model::IrcModel;
 use crate::ui::chat_app::ChatApp;
@@ -101,6 +96,9 @@ fn main() {
     });
 
     app.run(move |cx: &mut App| {
+        // gpui-kit 초기화 (테마, 컴포넌트 키 바인딩). 앱 키 바인딩보다 먼저, 창을 열기 전에.
+        gpui_kit::init(cx);
+        theme::init(cx);
         bind_keys(cx);
 
         // macOS 시스템 메뉴바: 앱 이름 메뉴에 "종료" 하나만 둔다. 창이 모두 닫혀 있으면
@@ -133,16 +131,6 @@ fn main() {
         })
         .detach();
 
-        // Esc → 컨텍스트 메뉴 닫기. 메뉴는 포커스 경로 밖 요소라 모달처럼 .on_action으로
-        // 받을 수 없어, 모달이 Dismiss를 소비하지 못한 경우 전역 버블 리스너로 닫는다.
-        cx.on_action::<Dismiss>(|_, cx| {
-            for window in cx.windows() {
-                if let Some(chat) = window.downcast::<ChatApp>() {
-                    chat.update(cx, |this, _, cx| this.close_menus(cx)).ok();
-                }
-            }
-        });
-
         let model = cx.new(|cx| IrcModel::start(api.clone(), rx, cx));
         cx.set_global(MainModel(model.clone()));
         #[cfg(target_os = "linux")]
@@ -154,60 +142,22 @@ fn main() {
 }
 
 /// 키 바인딩 (앱 전체에서 1회 — 창을 다시 열 때마다 중복 등록되지 않게).
-/// 종료/편집 단축키는 OS 관례에 맞춰 macOS는 cmd, 그 외는 ctrl 조합만 바인딩한다.
+/// 입력창 편집 키는 gpui-kit `Input`이 등록한다.
 fn bind_keys(cx: &mut App) {
-    #[cfg(target_os = "macos")]
-    cx.bind_keys([
-        KeyBinding::new("cmd-q", Quit, None),
-        // TextInput 표준 편집 액션 (gpui examples/input.rs 참고)
-        KeyBinding::new("cmd-a", SelectAll, None),
-        KeyBinding::new("cmd-c", Copy, None),
-        KeyBinding::new("cmd-v", Paste, None),
-        KeyBinding::new("cmd-x", Cut, None),
-        // macOS 관례: cmd-←/→ = 줄 처음/끝
-        KeyBinding::new("cmd-left", Home, None),
-        KeyBinding::new("cmd-right", End, None),
-        // macOS 관례: option(alt) = 단어 단위 이동/선택/삭제
-        KeyBinding::new("alt-left", WordLeft, None),
-        KeyBinding::new("alt-right", WordRight, None),
-        KeyBinding::new("alt-shift-left", SelectWordLeft, None),
-        KeyBinding::new("alt-shift-right", SelectWordRight, None),
-        KeyBinding::new("alt-backspace", DeleteWordLeft, None),
-        KeyBinding::new("alt-delete", DeleteWordRight, None),
-        KeyBinding::new("ctrl-cmd-space", crate::action::ShowCharacterPalette, None),
-    ]);
     // Linux 등: 종료 단축키는 두지 않는다 — 창 닫기는 컴포지터/WM 단축키나 닫기 버튼으로
     // (사용자 결정). 트레이가 있으면 창만 닫히고 앱은 트레이에 남으며, 종료는 트레이 메뉴 "종료"로
     // 한다. 트레이가 없으면 마지막 창을 닫을 때 on_app_quit에서 graceful shutdown을 거친다.
-    #[cfg(not(target_os = "macos"))]
-    cx.bind_keys([
-        // TextInput 표준 편집 액션 (gpui examples/input.rs 참고)
-        KeyBinding::new("ctrl-a", SelectAll, None),
-        KeyBinding::new("ctrl-c", Copy, None),
-        KeyBinding::new("ctrl-v", Paste, None),
-        KeyBinding::new("ctrl-x", Cut, None),
-        // ctrl = 단어 단위 이동/선택/삭제
-        KeyBinding::new("ctrl-left", WordLeft, None),
-        KeyBinding::new("ctrl-right", WordRight, None),
-        KeyBinding::new("ctrl-shift-left", SelectWordLeft, None),
-        KeyBinding::new("ctrl-shift-right", SelectWordRight, None),
-        KeyBinding::new("ctrl-backspace", DeleteWordLeft, None),
-        KeyBinding::new("ctrl-delete", DeleteWordRight, None),
-    ]);
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
 
-    // OS 공통 편집 키
-    cx.bind_keys([
-        KeyBinding::new("backspace", Backspace, None),
-        KeyBinding::new("delete", Delete, None),
-        KeyBinding::new("left", Left, None),
-        KeyBinding::new("right", Right, None),
-        KeyBinding::new("shift-left", SelectLeft, None),
-        KeyBinding::new("shift-right", SelectRight, None),
-        KeyBinding::new("home", Home, None),
-        KeyBinding::new("end", End, None),
-    ]);
     // Esc → 모달/컨텍스트 메뉴 닫기 (khannel::Dismiss)
-    cx.bind_keys([KeyBinding::new("escape", Dismiss, None)]);
+    // 컨텍스트가 없는 바인딩은 gpui에서 가장 먼저 적용돼 gpui-kit 컴포넌트의 키를 가로채므로,
+    // Esc는 앱 UI 범위로 제한한다.
+    cx.bind_keys([KeyBinding::new(
+        "escape",
+        Dismiss,
+        Some(ui::chat_app::KEY_CONTEXT),
+    )]);
 }
 
 /// Linux: 시스템 트레이를 띄우고, 트레이 명령을 gpui 메인 스레드에서 처리한다.
@@ -220,7 +170,7 @@ fn bind_keys(cx: &mut App) {
 #[cfg(target_os = "linux")]
 fn setup_tray(rt: &tokio::runtime::Runtime, cx: &mut App) {
     use futures::StreamExt;
-    use gpui::QuitMode;
+    use gpui_kit::QuitMode;
     use tray::TrayCommand;
 
     cx.set_quit_mode(QuitMode::LastWindowClosed);
@@ -258,7 +208,8 @@ fn setup_tray(rt: &tokio::runtime::Runtime, cx: &mut App) {
 /// 메인 창을 연다 (최초 실행 + macOS Dock 클릭 / Linux 트레이 재오픈 공통).
 fn open_main_window(model: Entity<IrcModel>, cx: &mut App) {
     let bounds = Bounds::centered(None, Size::new(px(760.), px(520.)), cx);
-    cx.open_window(
+    // gpui-kit Root로 감싸 연다 — 배경/글꼴/Linux CSD 테두리와 gpui-kit 오버레이를 Root가 맡는다.
+    gpui_kit::open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             // 시스템 타이틀바를 숨기고 앱이 상단 바를 직접 그린다 (ui::title_bar).
@@ -278,10 +229,14 @@ fn open_main_window(model: Entity<IrcModel>, cx: &mut App) {
             // 반투명 팔레트(One Light/Dark alpha)가 비치려면 네이티브 배경을
             // 투명으로 둬야 한다 (macOS 필수 — 불투명 뒷배경으로 가림).
             // Linux CSD의 그림자 영역도 투명 배경이 필요하다.
-            window_background: gpui::WindowBackgroundAppearance::Transparent,
+            window_background: gpui_kit::WindowBackgroundAppearance::Transparent,
             ..Default::default()
         },
-        move |window, cx| cx.new(|cx| ChatApp::show(model, window, cx)),
+        cx,
+        move |window, cx| {
+            theme::follow_system(window, cx);
+            cx.new(|cx| ChatApp::show(model, window, cx))
+        },
     )
     .expect("open main window failed");
 }

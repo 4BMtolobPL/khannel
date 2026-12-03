@@ -1,12 +1,13 @@
 //! 모달 공통 프레임.
 //!
 //! Svelte 모달들의 `fixed inset-0 z-50 flex items-center justify-center bg-black/30`
-//! 오버레이를 GPUI `deferred`로 구현한다. (gpui-component는 crates.io gpui를 쓰므로
-//! git dep(zed)과 소스가 달라 타입이 통일되지 않음 → docs/MIGRATION.md의 "자체 오버레이" 선택)
+//! 오버레이를 GPUI `deferred`로 구현한다.
 
-use gpui::{
-    App, ClickEvent, Div, IntoElement, ParentElement, SharedString, Styled, Window, deferred, div,
-    prelude::*, px,
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::{FocusTrapElement, Icon, Sizable};
+use gpui_kit::{
+    App, ClickEvent, Div, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    SharedString, Styled, Window, deferred, div, px,
 };
 
 use crate::action::Dismiss;
@@ -48,11 +49,14 @@ pub fn modal_overlay(
 }
 
 /// 모달 패널. Svelte: `w-full max-w-{size} rounded-xl bg-white p-6 shadow-lg`
+///
+/// Tab 이동은 `focus`(패널) 안에서만 돈다 — 뒤쪽 composer로 빠져나가지 않게.
 pub fn modal_panel(
-    max_width: gpui::Pixels,
-    padding: gpui::Pixels,
+    max_width: gpui_kit::Pixels,
+    padding: gpui_kit::Pixels,
+    focus: &FocusHandle,
     theme: Theme,
-) -> gpui::Stateful<Div> {
+) -> impl ParentElement + InteractiveElement + IntoElement + use<> {
     div()
         .id("modal-panel")
         .w_full()
@@ -61,6 +65,7 @@ pub fn modal_panel(
         .bg(theme.panel)
         .p(padding)
         .shadow_lg()
+        .focus_trap("modal-panel-trap", focus)
 }
 
 /// 모달 헤더: 제목 + X 닫기 버튼 (Svelte ServerModal 헤더와 동일 배치)
@@ -77,30 +82,40 @@ pub fn modal_header(
         .child(
             div()
                 .text_lg()
-                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                 .child(title.into()),
         )
         .child(
-            div()
-                .id("modal-close")
-                .group("modal-close")
+            Button::new("modal-close")
+                .ghost()
+                .xsmall()
                 .cursor_pointer()
-                .on_click(on_close)
-                .child(
-                    gpui::svg()
-                        .path(ICON_X)
-                        .size(px(14.))
-                        .text_color(theme.text_subtle)
-                        .group_hover("modal-close", |s| s.text_color(theme.text_main)),
-                ),
+                .icon(Icon::empty().path(ICON_X).text_color(theme.text_subtle))
+                .on_click(on_close),
         )
+}
+
+/// 모달 아래쪽 버튼 줄 (오른쪽 정렬)
+pub fn modal_actions(cancel: Button, confirm: Button) -> Div {
+    div()
+        .flex()
+        .justify_end()
+        .gap_x(px(8.))
+        .pt(px(12.))
+        .child(cancel)
+        .child(confirm)
+}
+
+/// 모달 버튼. 종류(`primary`/`danger`/`ghost`)와 `on_click`은 호출하는 쪽에서 정한다.
+pub fn modal_button(id: &'static str, label: &'static str) -> Button {
+    Button::new(id).label(label).cursor_pointer().px(px(12.))
 }
 
 /// 폼 입력 라벨 (Svelte: `block text-sm font-medium mb-1`)
 pub fn field_label(label: &str, theme: Theme) -> Div {
     div()
         .text_sm()
-        .font_weight(gpui::FontWeight::MEDIUM)
+        .font_weight(gpui_kit::FontWeight::MEDIUM)
         .mb(px(4.))
         .text_color(theme.text_main)
         .child(label.to_string())
