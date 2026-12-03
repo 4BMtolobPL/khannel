@@ -25,11 +25,7 @@ use khannel_core::fs;
 use khannel_core::logging;
 use khannel_core::memento::Memento;
 
-use crate::action::{
-    Backspace, Copy, Cut, Delete, DeleteWordLeft, DeleteWordRight, Dismiss, End, Home, Left, Paste,
-    Quit, Right, SelectAll, SelectLeft, SelectRight, SelectWordLeft, SelectWordRight, WordLeft,
-    WordRight,
-};
+use crate::action::{Dismiss, Quit};
 use crate::api::{UiApi, build_khannel, setup};
 use crate::model::IrcModel;
 use crate::ui::chat_app::ChatApp;
@@ -146,63 +142,17 @@ fn main() {
 }
 
 /// 키 바인딩 (앱 전체에서 1회 — 창을 다시 열 때마다 중복 등록되지 않게).
-/// 종료/편집 단축키는 OS 관례에 맞춰 macOS는 cmd, 그 외는 ctrl 조합만 바인딩한다.
+/// 입력창 편집 키는 gpui-kit `Input`이 등록한다.
 fn bind_keys(cx: &mut App) {
-    // 컨텍스트가 없는 바인딩은 gpui에서 가장 먼저 적용돼 gpui-kit 컴포넌트의 키를 가로채므로,
-    // 편집 키와 Esc는 앱 UI 범위로 제한한다.
-    const INPUT: Option<&str> = Some(ui::input::KEY_CONTEXT);
-
-    #[cfg(target_os = "macos")]
-    cx.bind_keys([
-        KeyBinding::new("cmd-q", Quit, None),
-        // TextInput 표준 편집 액션 (gpui examples/input.rs 참고)
-        KeyBinding::new("cmd-a", SelectAll, INPUT),
-        KeyBinding::new("cmd-c", Copy, INPUT),
-        KeyBinding::new("cmd-v", Paste, INPUT),
-        KeyBinding::new("cmd-x", Cut, INPUT),
-        // macOS 관례: cmd-←/→ = 줄 처음/끝
-        KeyBinding::new("cmd-left", Home, INPUT),
-        KeyBinding::new("cmd-right", End, INPUT),
-        // macOS 관례: option(alt) = 단어 단위 이동/선택/삭제
-        KeyBinding::new("alt-left", WordLeft, INPUT),
-        KeyBinding::new("alt-right", WordRight, INPUT),
-        KeyBinding::new("alt-shift-left", SelectWordLeft, INPUT),
-        KeyBinding::new("alt-shift-right", SelectWordRight, INPUT),
-        KeyBinding::new("alt-backspace", DeleteWordLeft, INPUT),
-        KeyBinding::new("alt-delete", DeleteWordRight, INPUT),
-        KeyBinding::new("ctrl-cmd-space", crate::action::ShowCharacterPalette, INPUT),
-    ]);
     // Linux 등: 종료 단축키는 두지 않는다 — 창 닫기는 컴포지터/WM 단축키나 닫기 버튼으로
     // (사용자 결정). 트레이가 있으면 창만 닫히고 앱은 트레이에 남으며, 종료는 트레이 메뉴 "종료"로
     // 한다. 트레이가 없으면 마지막 창을 닫을 때 on_app_quit에서 graceful shutdown을 거친다.
-    #[cfg(not(target_os = "macos"))]
-    cx.bind_keys([
-        // TextInput 표준 편집 액션 (gpui examples/input.rs 참고)
-        KeyBinding::new("ctrl-a", SelectAll, INPUT),
-        KeyBinding::new("ctrl-c", Copy, INPUT),
-        KeyBinding::new("ctrl-v", Paste, INPUT),
-        KeyBinding::new("ctrl-x", Cut, INPUT),
-        // ctrl = 단어 단위 이동/선택/삭제
-        KeyBinding::new("ctrl-left", WordLeft, INPUT),
-        KeyBinding::new("ctrl-right", WordRight, INPUT),
-        KeyBinding::new("ctrl-shift-left", SelectWordLeft, INPUT),
-        KeyBinding::new("ctrl-shift-right", SelectWordRight, INPUT),
-        KeyBinding::new("ctrl-backspace", DeleteWordLeft, INPUT),
-        KeyBinding::new("ctrl-delete", DeleteWordRight, INPUT),
-    ]);
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
 
-    // OS 공통 편집 키
-    cx.bind_keys([
-        KeyBinding::new("backspace", Backspace, INPUT),
-        KeyBinding::new("delete", Delete, INPUT),
-        KeyBinding::new("left", Left, INPUT),
-        KeyBinding::new("right", Right, INPUT),
-        KeyBinding::new("shift-left", SelectLeft, INPUT),
-        KeyBinding::new("shift-right", SelectRight, INPUT),
-        KeyBinding::new("home", Home, INPUT),
-        KeyBinding::new("end", End, INPUT),
-    ]);
     // Esc → 모달/컨텍스트 메뉴 닫기 (khannel::Dismiss)
+    // 컨텍스트가 없는 바인딩은 gpui에서 가장 먼저 적용돼 gpui-kit 컴포넌트의 키를 가로채므로,
+    // Esc는 앱 UI 범위로 제한한다.
     cx.bind_keys([KeyBinding::new(
         "escape",
         Dismiss,

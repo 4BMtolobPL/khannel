@@ -5,9 +5,10 @@
 
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::InputState;
 use gpui_kit::{
-    App, ClickEvent, Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render,
-    Styled, Window, div, prelude::*, px,
+    App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
+    ParentElement, Render, Styled, Window, div, px,
 };
 
 use crate::action::Dismiss;
@@ -17,41 +18,34 @@ use crate::overlay::modal::{
     modal_overlay, modal_panel,
 };
 use crate::theme::Theme;
-use crate::ui::input::{TextInput, TextInputEvent};
+use crate::ui::input::{INPUT_HEIGHT, new_input, on_submit, set_text, text_field};
 
 const DEFAULT_PORT: &str = "6697";
 
 pub struct ServerModal {
     model: Entity<IrcModel>,
-    host: Entity<TextInput>,
-    port: Entity<TextInput>,
-    nickname: Entity<TextInput>,
+    host: Entity<InputState>,
+    port: Entity<InputState>,
+    nickname: Entity<InputState>,
     tls: bool,
     errors: Vec<(&'static str, &'static str)>,
     /// 연결 요청 자체가 실패한 경우의 사유 (모달을 닫지 않고 표시)
     submit_error: Option<String>,
+    /// Tab 이동을 모달 안에 가두는 패널 포커스
+    focus: FocusHandle,
 }
 
 impl EventEmitter<DismissEvent> for ServerModal {}
 
 impl ServerModal {
-    pub fn new(model: Entity<IrcModel>, window: &Window, cx: &mut Context<Self>) -> Self {
-        let host = cx.new(TextInput::new);
-        let port = cx.new(|cx| TextInput::new(cx).with_text(DEFAULT_PORT));
-        let nickname = cx.new(TextInput::new);
+    pub fn new(model: Entity<IrcModel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let host = new_input("", window, cx);
+        let port = new_input("", window, cx);
+        let nickname = new_input("", window, cx);
 
         // Enter 제출 (host/nickname 입력창에서) → submit
         for input in [&host, &port, &nickname] {
-            cx.subscribe_in(
-                input,
-                window,
-                |this, _input, event: &TextInputEvent, window, cx| {
-                    if let TextInputEvent::Submit(_) = event {
-                        this.submit(window, cx);
-                    }
-                },
-            )
-            .detach();
+            on_submit(input, window, cx, Self::submit);
         }
 
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
@@ -64,16 +58,15 @@ impl ServerModal {
             tls: true,
             errors: Vec::new(),
             submit_error: None,
+            focus: cx.focus_handle(),
         }
     }
 
     /// 모달을 열 때 상태를 초기값으로 되돌린다 (Svelte: 컴포넌트 새로 마운트).
     pub fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.host.update(cx, |input, cx| input.clear(window, cx));
-        self.port
-            .update(cx, |input, cx| input.set_text(DEFAULT_PORT, window, cx));
-        self.nickname
-            .update(cx, |input, cx| input.clear(window, cx));
+        set_text(&self.host, "", window, cx);
+        set_text(&self.port, DEFAULT_PORT, window, cx);
+        set_text(&self.nickname, "", window, cx);
         self.tls = true;
         self.errors.clear();
         self.submit_error = None;
@@ -82,7 +75,7 @@ impl ServerModal {
 
     /// 첫 입력 필드로 포커스를 옮긴다.
     pub fn focus_first(&self, window: &mut Window, cx: &mut App) {
-        let focus = self.host.read(cx).focus_handle(cx);
+        let focus = self.host.focus_handle(cx);
         window.focus(&focus, cx);
     }
 
@@ -92,9 +85,9 @@ impl ServerModal {
     }
 
     fn submit(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        let host = self.host.read(cx).text().trim().to_string();
-        let port_text = self.port.read(cx).text().trim().to_string();
-        let nickname = self.nickname.read(cx).text().trim().to_string();
+        let host = self.host.read(cx).value().trim().to_string();
+        let port_text = self.port.read(cx).value().trim().to_string();
+        let nickname = self.nickname.read(cx).value().trim().to_string();
 
         // Svelte validate()와 동일 규칙
         let mut errors = Vec::new();
@@ -157,7 +150,7 @@ impl Render for ServerModal {
             .find(|(field, _)| *field == "nickname")
             .map(|(_, text)| *text);
 
-        let panel = modal_panel(px(448.), px(24.), theme) // max-w-md p-6
+        let panel = modal_panel(px(448.), px(24.), &self.focus, theme) // max-w-md p-6
             .child(modal_header(
                 "서버 연결",
                 theme,
@@ -170,22 +163,9 @@ impl Render for ServerModal {
                     .gap_y(px(16.)) // space-y-4
                     // Host
                     .child(
-                        div().child(field_label("서버 주소", theme)).child(
-                            div()
-                                .mt(px(4.))
-                                .rounded(px(6.))
-                                .px(px(12.))
-                                .py(px(8.))
-                                .text_sm()
-                                .bg(theme.bg_input)
-                                .border_1()
-                                .border_color(if self.host.read(cx).is_focused(window) {
-                                    theme.focus_ring
-                                } else {
-                                    theme.border
-                                })
-                                .child(self.host.clone()),
-                        ),
+                        div()
+                            .child(field_label("서버 주소", theme))
+                            .child(text_field(&self.host, false, window, cx).mt(px(4.))),
                     )
                     .children(host_error.map(|text| error_text(text, theme)))
                     // Port + TLS
@@ -194,22 +174,10 @@ impl Render for ServerModal {
                             .flex()
                             .gap_x(px(12.))
                             .child(
-                                div().flex_1().child(field_label("포트", theme)).child(
-                                    div()
-                                        .mt(px(4.))
-                                        .rounded(px(6.))
-                                        .px(px(12.))
-                                        .py(px(8.))
-                                        .text_sm()
-                                        .bg(theme.bg_input)
-                                        .border_1()
-                                        .border_color(if self.port.read(cx).is_focused(window) {
-                                            theme.focus_ring
-                                        } else {
-                                            theme.border
-                                        })
-                                        .child(self.port.clone()),
-                                ),
+                                div()
+                                    .flex_1()
+                                    .child(field_label("포트", theme))
+                                    .child(text_field(&self.port, false, window, cx).mt(px(4.))),
                             )
                             .child(
                                 // TLS 체크박스: 포트 칸과 같은 구조(라벨 자리 + 입력창과 같은 여백/테두리
@@ -223,11 +191,10 @@ impl Render for ServerModal {
                                         Checkbox::new("tls")
                                             .label("TLS")
                                             .checked(self.tls)
-                                            .tab_stop(false)
                                             .cursor_pointer()
                                             .mt(px(4.))
-                                            // 입력 상자 높이(글 한 줄 + 여백 16 + 테두리 2)에 맞춘다
-                                            .h(px(41.))
+                                            // 입력창 높이에 맞춘다
+                                            .h(INPUT_HEIGHT)
                                             .items_center()
                                             .on_click(cx.listener(
                                                 |this, checked: &bool, _, cx| {
@@ -240,22 +207,9 @@ impl Render for ServerModal {
                     .children(port_error.map(|text| error_text(text, theme)))
                     // Nickname
                     .child(
-                        div().child(field_label("닉네임", theme)).child(
-                            div()
-                                .mt(px(4.))
-                                .rounded(px(6.))
-                                .px(px(12.))
-                                .py(px(8.))
-                                .text_sm()
-                                .bg(theme.bg_input)
-                                .border_1()
-                                .border_color(if self.nickname.read(cx).is_focused(window) {
-                                    theme.focus_ring
-                                } else {
-                                    theme.border
-                                })
-                                .child(self.nickname.clone()),
-                        ),
+                        div()
+                            .child(field_label("닉네임", theme))
+                            .child(text_field(&self.nickname, false, window, cx).mt(px(4.))),
                     )
                     .children(nick_error.map(|text| error_text(text, theme)))
                     .children(

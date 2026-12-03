@@ -130,7 +130,7 @@ crates/khannel/src/
 │   ├── sidebar.rs      # 서버/채널 목록
 │   ├── message_view.rs # 메시지 목록 (가상화 list, 자동 스크롤, Unread Divider)
 │   ├── input_bar.rs    # 잠금 토글 + 메시지 입력 + Send
-│   └── input.rs        # IME 지원 단일 줄 TextInput
+│   └── input.rs        # 공통 한 줄 입력창 (gpui-kit Input)
 └── overlay/
     ├── modal.rs        # 모달 공통 프레임 (스크림/패널)
     ├── server_modal.rs # 서버 연결

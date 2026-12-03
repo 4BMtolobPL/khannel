@@ -88,10 +88,10 @@ impl Render for RemoveServerModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::current(cx);
 
-        let panel = modal_panel(px(360.), px(20.), theme)
-            .track_focus(&self.focus)
+        let panel = modal_panel(px(360.), px(20.), &self.focus, theme)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "enter" {
+                // 버튼에 포커스가 있으면 Enter는 그 버튼의 몫이다 ("취소"에서 삭제되지 않게)
+                if event.keystroke.key == "enter" && this.focus.is_focused(window) {
                     this.confirm(window, cx);
                     cx.stop_propagation();
                 }

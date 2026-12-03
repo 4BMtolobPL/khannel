@@ -21,9 +21,12 @@ chrono = { workspace = true }
 uuid.workspace = true
 tracing = { workspace = true }
 directories = "6"
-unicode-segmentation = "1"
 # 사이드바 서버/채널 자연 정렬 (#2 < #10)
 alphanumeric-sort = "1.5.8"
+
+[dev-dependencies]
+# 창을 띄우는 UI 테스트용. gpui-kit이 쓰는 gpui와 같은 버전이어야 한다 (기능만 더 켠다).
+gpui-pre = { version = "0.3.12", features = ["test-support"] }
 
 # Linux 시스템 트레이 (D-Bus StatusNotifierItem, 순수 Rust — GTK 불필요)
 [target.'cfg(target_os = "linux")'.dependencies]

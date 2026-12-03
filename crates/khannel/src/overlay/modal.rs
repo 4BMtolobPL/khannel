@@ -4,10 +4,10 @@
 //! 오버레이를 GPUI `deferred`로 구현한다.
 
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{Icon, Sizable};
+use gpui_kit::component::{FocusTrapElement, Icon, Sizable};
 use gpui_kit::{
-    App, ClickEvent, Div, IntoElement, ParentElement, SharedString, Styled, Window, deferred, div,
-    prelude::*, px,
+    App, ClickEvent, Div, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    SharedString, Styled, Window, deferred, div, px,
 };
 
 use crate::action::Dismiss;
@@ -49,11 +49,14 @@ pub fn modal_overlay(
 }
 
 /// 모달 패널. Svelte: `w-full max-w-{size} rounded-xl bg-white p-6 shadow-lg`
+///
+/// Tab 이동은 `focus`(패널) 안에서만 돈다 — 뒤쪽 composer로 빠져나가지 않게.
 pub fn modal_panel(
     max_width: gpui_kit::Pixels,
     padding: gpui_kit::Pixels,
+    focus: &FocusHandle,
     theme: Theme,
-) -> gpui_kit::Stateful<Div> {
+) -> impl ParentElement + InteractiveElement + IntoElement + use<> {
     div()
         .id("modal-panel")
         .w_full()
@@ -62,6 +65,7 @@ pub fn modal_panel(
         .bg(theme.panel)
         .p(padding)
         .shadow_lg()
+        .focus_trap("modal-panel-trap", focus)
 }
 
 /// 모달 헤더: 제목 + X 닫기 버튼 (Svelte ServerModal 헤더와 동일 배치)
@@ -85,7 +89,6 @@ pub fn modal_header(
             Button::new("modal-close")
                 .ghost()
                 .xsmall()
-                .tab_stop(false)
                 .cursor_pointer()
                 .icon(Icon::empty().path(ICON_X).text_color(theme.text_subtle))
                 .on_click(on_close),
@@ -104,15 +107,8 @@ pub fn modal_actions(cancel: Button, confirm: Button) -> Div {
 }
 
 /// 모달 버튼. 종류(`primary`/`danger`/`ghost`)와 `on_click`은 호출하는 쪽에서 정한다.
-///
-/// Tab으로 포커스되지 않게 한다 — 모달 입력창(TextInput)이 Tab 순서에 없어 되돌아올 수 없고,
-/// 삭제 확인 모달은 패널에서 Enter를 받아 "취소"에 포커스가 있어도 삭제해 버린다.
 pub fn modal_button(id: &'static str, label: &'static str) -> Button {
-    Button::new(id)
-        .label(label)
-        .tab_stop(false)
-        .cursor_pointer()
-        .px(px(12.))
+    Button::new(id).label(label).cursor_pointer().px(px(12.))
 }
 
 /// 폼 입력 라벨 (Svelte: `block text-sm font-medium mb-1`)

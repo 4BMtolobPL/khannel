@@ -6,9 +6,10 @@
 //! - 닫힐 때: nickErrors 삭제 + 입력 초기화
 
 use gpui_kit::component::button::ButtonVariants;
+use gpui_kit::component::input::InputState;
 use gpui_kit::{
-    App, ClickEvent, Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render,
-    Styled, Window, div, prelude::*, px,
+    App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
+    ParentElement, Render, Styled, Window, div, px,
 };
 use khannel_core::client::types::ServerId;
 
@@ -18,31 +19,24 @@ use crate::overlay::modal::{
     DismissEvent, error_text, modal_actions, modal_button, modal_overlay, modal_panel,
 };
 use crate::theme::Theme;
-use crate::ui::input::{TextInput, TextInputEvent};
+use crate::ui::input::{new_input, on_submit, set_text, text_field};
 
 pub struct ChangeNickModal {
     model: Entity<IrcModel>,
     /// 닉변 대상 서버 (Svelte: serverContextMenu.serverId). None이면 모달이 빈 상태.
     server_id: Option<ServerId>,
-    nick: Entity<TextInput>,
+    nick: Entity<InputState>,
+    /// Tab 이동을 모달 안에 가두는 패널 포커스
+    focus: FocusHandle,
 }
 
 impl EventEmitter<DismissEvent> for ChangeNickModal {}
 
 impl ChangeNickModal {
-    pub fn new(model: Entity<IrcModel>, window: &Window, cx: &mut Context<Self>) -> Self {
-        let nick = cx.new(|cx| TextInput::new(cx).with_placeholder("새 닉네임"));
+    pub fn new(model: Entity<IrcModel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let nick = new_input("새 닉네임", window, cx);
 
-        cx.subscribe_in(
-            &nick,
-            window,
-            |this, _input, event: &TextInputEvent, window, cx| {
-                if let TextInputEvent::Submit(_) = event {
-                    this.submit(window, cx);
-                }
-            },
-        )
-        .detach();
+        on_submit(&nick, window, cx, Self::submit);
 
         // 성공 감지 → 모달 닫기 (Svelte: $effect에서 nickSuccess 확인)
         // 모달이 닫혀 있으면 server_id가 None이라 반응하지 않는다.
@@ -64,6 +58,7 @@ impl ChangeNickModal {
             model,
             server_id: None,
             nick,
+            focus: cx.focus_handle(),
         }
     }
 
@@ -75,7 +70,7 @@ impl ChangeNickModal {
         cx: &mut Context<Self>,
     ) {
         self.server_id = server_id;
-        self.nick.update(cx, |input, cx| input.clear(window, cx));
+        set_text(&self.nick, "", window, cx);
         // 이전 실패 에러 + 요청/성공 기록 제거 (Svelte: 모달 열림/닫힘 effect에서 nickErrors 정리).
         // 성공 기록이 남아 있으면 열린 직후 첫 모델 변경에 모달이 닫혀 버린다.
         if let Some(server_id) = server_id {
@@ -88,7 +83,7 @@ impl ChangeNickModal {
     }
 
     pub fn focus_first(&self, window: &mut Window, cx: &mut App) {
-        let focus = self.nick.read(cx).focus_handle(cx);
+        let focus = self.nick.focus_handle(cx);
         window.focus(&focus, cx);
     }
 
@@ -103,7 +98,7 @@ impl ChangeNickModal {
         let Some(server_id) = self.server_id else {
             return;
         };
-        let new_nick = self.nick.read(cx).text().trim().to_string();
+        let new_nick = self.nick.read(cx).value().trim().to_string();
         if new_nick.is_empty() {
             return;
         }
@@ -133,7 +128,7 @@ impl Render for ChangeNickModal {
                 .map(str::to_string)
         });
 
-        let panel = modal_panel(px(320.), px(16.), theme) // w-80 p-4
+        let panel = modal_panel(px(320.), px(16.), &self.focus, theme) // w-80 p-4
             .child(
                 // Svelte: header mb-4 text-lg font-semibold
                 div()
@@ -147,21 +142,7 @@ impl Render for ChangeNickModal {
                     .flex()
                     .flex_col()
                     .gap_y(px(12.))
-                    .child(
-                        div()
-                            .rounded(px(6.))
-                            .px(px(12.))
-                            .py(px(8.))
-                            .text_sm()
-                            .bg(theme.bg_input)
-                            .border_1()
-                            .border_color(if self.nick.read(cx).is_focused(window) {
-                                theme.focus_ring
-                            } else {
-                                theme.border
-                            })
-                            .child(self.nick.clone()),
-                    )
+                    .child(text_field(&self.nick, false, window, cx))
                     .children(error.map(|text| error_text(&text, theme)))
                     .child(modal_actions(
                         modal_button("cancel", "취소").ghost().on_click(

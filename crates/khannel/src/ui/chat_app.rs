@@ -117,7 +117,7 @@ pub struct ChatApp {
 impl ChatApp {
     /// `model`은 앱 수준에서 만들어 넘긴다 — 창을 닫았다 다시 열어도 IRC 상태가 이어진다.
     /// (키 바인딩은 main.rs에서 앱 전체 1회 등록)
-    pub fn show(model: Entity<IrcModel>, window: &Window, cx: &mut Context<Self>) -> Self {
+    pub fn show(model: Entity<IrcModel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // 자식 뷰/모달
         let sidebar = cx.new(|cx| Sidebar::new(model.clone(), cx));
         let message_view = cx.new(|cx| MessageView::new(model.clone(), cx));
